@@ -5,6 +5,14 @@ on:
     branches: [main]
   pull_request:
 
+# Least privilege: CI only reads the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   rust:
     name: Rust (${{ matrix.os }})
@@ -17,17 +25,17 @@ jobs:
       run:
         working-directory: apps/desktop/src-tauri
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Linux dependencies
         if: runner.os == 'Linux'
         working-directory: .
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: apps/desktop/src-tauri
       - name: Placeholder frontend
@@ -44,21 +52,53 @@ jobs:
       run:
         working-directory: apps/desktop
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
       - run: npm ci
+      - run: npx tsc --noEmit -p .
       - run: npm run build
+
+  audit:
+    name: Dependencies and secrets
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: npm audit (production dependencies, high and critical fail)
+        working-directory: apps/desktop
+        run: npm audit --omit=dev --audit-level=high
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: cargo audit (RustSec advisories)
+        working-directory: apps/desktop/src-tauri
+        run: |
+          cargo install cargo-audit --locked --quiet
+          # Unmaintained-crate warnings (gtk-rs, etc. pulled by Tauri on Linux) don't fail the build;
+          # vulnerabilities do.
+          cargo audit --deny unsound --deny yanked
+      - name: Secret scan (gitleaks, full history)
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz -o /tmp/gitleaks.tgz
+          echo "a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb  /tmp/gitleaks.tgz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+          /tmp/gitleaks git --redact --no-banner .
 
   installers:
     name: Installers
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: sh -n install.sh
       - run: shellcheck -S warning install.sh || true
       - name: Catalog is valid JSON
-        run: python3 -c "import json;d=json.load(open('catalog/apps.json'));assert {a['id'] for a in d['apps']}>={'brain','opencue','lumina'}"
+        run: python3 -c "import json;d=json.load(open('catalog/apps.json'));assert {a['id'] for a in d['apps']}>={'brain','opencue','lumina','openblocks','llamacpp'}"
+      - name: Versions agree and the changelog has an entry
+        run: python3 .github/scripts/check_version.py

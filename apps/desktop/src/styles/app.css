@@ -883,7 +883,15 @@ input.rename.title { flex: 0 1 360px; font-size: 14px; font-weight: 650; }
 .skill-pick.off b { text-decoration: line-through; }
 .skill-pick .sug-txt { flex: 1; min-width: 0; }
 /* Updates: the release notes box scrolls. */
-.upd-notes { margin-top: 8px; max-width: 680px; max-height: 220px; overflow: auto; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 12.5px; line-height: 1.55; color: var(--ink-3); white-space: pre-wrap; overflow-wrap: anywhere; }
+.upd-row > div { min-width: 0; }
+/* Release notes: rendered Markdown in a box that scrolls on its own (wheel, trackpad, keyboard). */
+.upd-notes { display: block; margin-top: 8px; max-width: 680px; max-height: 260px; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 4px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 12.5px; line-height: 1.55; color: var(--ink-3); overflow-wrap: anywhere; scrollbar-width: thin; }
+.upd-notes:focus-visible { outline: 2px solid var(--clay); outline-offset: 2px; }
+.upd-notes .md h3, .upd-notes .md h4 { font-size: 13px; margin: 10px 0 4px; color: var(--ink-2); }
+.upd-notes .md p, .upd-notes .md ul, .upd-notes .md ol { margin: 6px 0; }
+.upd-notes .md ul, .upd-notes .md ol { padding-left: 18px; }
+.upd-notes .md { font-size: 12.5px; line-height: 1.55; color: var(--ink-2); }
+.upd-notes .md > * + * { margin-top: 6px; }
 /* Mic button */
 .round-btn.mic.on { background: var(--clay); color: #fff; border-color: var(--clay); animation: micpulse 1.4s ease-in-out infinite; }
 @keyframes micpulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--clay) 45%, transparent); } 50% { box-shadow: 0 0 0 7px transparent; } }

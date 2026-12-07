@@ -69,13 +69,33 @@ async fn app_start(app: AppHandle, id: String) -> R<()> {
     tauri::async_runtime::spawn_blocking(move || {
         apps::start(&def).map_err(e)?;
         // Give the backend a moment, then report.
+        let mut up = def.kind == "native";
         for _ in 0..25 {
             std::thread::sleep(std::time::Duration::from_millis(400));
             if apps::status(&def, false).running {
+                up = true;
                 break;
             }
         }
         state::refresh_statuses(&app, false);
+        // Still not answering and its process is gone: it failed to start. Say why (its log).
+        if !up && (def.process.is_empty() || !apps::process_running(&def.process)) {
+            let tail = apps::log_tail(&def.id, 6);
+            let msg = settings::tr(
+                "{name} no arrancó. Últimas líneas de su registro:",
+                "{name} didn't start. Last lines of its log:",
+            )
+            .replace("{name}", &def.name);
+            return Err(if tail.is_empty() {
+                msg.lines()
+                    .next()
+                    .unwrap_or_default()
+                    .trim_end_matches(':')
+                    .to_string()
+            } else {
+                format!("{msg}\n{tail}")
+            });
+        }
         Ok(())
     })
     .await
@@ -168,6 +188,14 @@ fn embed_show(app: AppHandle, id: String, url: String, x: f64, y: f64, w: f64, h
         }
     }
     if let Some(wv) = app.get_webview(&label) {
+        // The app moved (llama.cpp found on another port, a new address in Settings): follow it.
+        if wv
+            .url()
+            .map(|u| u.origin() != parsed.origin())
+            .unwrap_or(false)
+        {
+            wv.navigate(parsed.clone()).map_err(e)?;
+        }
         wv.set_position(LogicalPosition::new(x, y)).map_err(e)?;
         wv.set_size(LogicalSize::new(w.max(10.0), h.max(10.0)))
             .map_err(e)?;
@@ -590,6 +618,28 @@ async fn llamacpp_delete(model: String) -> R<()> {
         .map_err(e)
 }
 
+#[tauri::command]
+async fn llamacpp_mcp_info() -> llamacpp::McpInfo {
+    tauri::async_runtime::spawn_blocking(llamacpp::mcp_info)
+        .await
+        .unwrap_or_default()
+}
+
+/// Restarts llama-server (only one WorkStudio started on this computer) so it picks up the MCP list.
+#[tauri::command]
+async fn llamacpp_restart(app: AppHandle) -> R<()> {
+    let def = catalog::get("llamacpp").ok_or("llama.cpp")?;
+    let _ = embed_close(app.clone(), def.id.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = apps::stop(&def);
+        std::thread::sleep(std::time::Duration::from_millis(900));
+        Ok::<_, String>(())
+    })
+    .await
+    .map_err(e)??;
+    app_start(app, "llamacpp".into()).await
+}
+
 // ---------- automations ----------
 
 #[tauri::command]
@@ -653,6 +703,10 @@ fn artifact_protocol(path: &str) -> tauri::http::Response<Vec<u8>> {
     match chat::artifact_get(key) {
         Some(body) => tauri::http::Response::builder()
             .header("Content-Type", "text/html; charset=utf-8")
+            .header("X-Content-Type-Options", "nosniff")
+            // Images and scripts an artifact loads don't learn which page asked for them.
+            .header("Referrer-Policy", "no-referrer")
+            .header("Cache-Control", "no-store")
             .header(
                 "Content-Security-Policy",
                 "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net data:; img-src data: blob: https:; media-src data: blob: https:; connect-src https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
@@ -887,6 +941,7 @@ pub fn serve_mcp(args: &[String]) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    paths::harden_ws_dir();
     shellenv::load_login_path();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -963,6 +1018,8 @@ pub fn run() {
             skill_delete,
             skills_folder,
             llamacpp_status,
+            llamacpp_mcp_info,
+            llamacpp_restart,
             llamacpp_load,
             llamacpp_unload,
             llamacpp_pull,

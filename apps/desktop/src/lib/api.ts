@@ -61,7 +61,7 @@ export type CliDef = {
   builtin: boolean;
 };
 
-export type AppStatus = { id: string; installed: boolean; running: boolean; version?: string | null; location?: string | null };
+export type AppStatus = { id: string; installed: boolean; running: boolean; version?: string | null; location?: string | null; url?: string | null };
 export type CliStatus = { id: string; installed: boolean; version?: string | null; path?: string | null };
 
 export type McpServer = {
@@ -136,6 +136,7 @@ export type Settings = {
   chat_hidden_models?: string[];
   llamacpp_url?: string;
   llamacpp_key?: string;
+  llamacpp_mcp?: boolean;
   /** Models added by hand, e.g. { id: "claude:claude-opus-6", name: "Claude Opus 6" }. */
   chat_custom_models?: { id: string; name: string }[];
   [k: string]: unknown;
@@ -206,6 +207,8 @@ export type Project = {
 export type Skill = { name: string; description: string; source: string; group: string; path: string; disabled?: boolean };
 export type LlModel = { id: string; status: string };
 export type LlStatus = { url: string; up: boolean; router: boolean; models: LlModel[]; installed: boolean };
+/** The family's MCP servers WorkStudio hands to llama-server (`--mcp-servers-config`). */
+export type LlMcpInfo = { enabled: boolean; supported: boolean; path: string; servers: string[]; command: string; ui_url: string };
 export type Schedule = { kind: "daily" | "weekly" | "interval" | "manual" | string; time: string; days: number[]; every_minutes: number };
 export type Automation = {
   id: string;

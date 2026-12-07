@@ -1,0 +1,66 @@
+name: Tag
+
+# When a version bump lands on main (package.json, Cargo.toml and tauri.conf.json agree and
+# CHANGELOG.md has its entry), create the tag vX.Y.Z and build the release. Nothing happens if the
+# tag already exists, so re-runs and unrelated commits are no-ops.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/desktop/package.json
+      - apps/desktop/src-tauri/Cargo.toml
+      - apps/desktop/src-tauri/tauri.conf.json
+      - CHANGELOG.md
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tag
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Create the tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      created: ${{ steps.push.outputs.created }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Read and check the version
+        id: version
+        run: echo "tag=v$(python3 .github/scripts/check_version.py)" >> "$GITHUB_OUTPUT"
+      - name: Create and push the tag (if new)
+        id: push
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "$TAG already exists; nothing to do."
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "AI WorkStudio $TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+          echo "### Created $TAG" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: Release
+    needs: tag
+    if: needs.tag.outputs.created == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+    secrets: inherit

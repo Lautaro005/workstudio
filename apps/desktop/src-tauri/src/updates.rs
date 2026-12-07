@@ -67,10 +67,7 @@ pub fn github_latest(repo: &str, force: bool) -> Option<Release> {
         .and_then(|r| r.into_json::<serde_json::Value>().ok())
         .map(|v| {
             let s = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
-            let mut notes = s("body");
-            if notes.chars().count() > 900 {
-                notes = notes.chars().take(900).collect::<String>() + "…";
-            }
+            let notes = clip_notes(&s("body"), NOTES_MAX);
             Release {
                 tag: s("tag_name"),
                 name: s("name"),
@@ -238,9 +235,43 @@ pub fn cli_version(cmd: &str) -> Option<String> {
         .or_else(|| Some(first.to_string()))
 }
 
+/// Release notes are shown as Markdown in a scrolling box; keep them whole up to this size.
+const NOTES_MAX: usize = 8000;
+
+/// Cuts release notes at a line break (never in the middle of a Markdown line or code fence) and
+/// drops a code fence left open by the cut, so the box never shows raw Markdown.
+pub fn clip_notes(text: &str, max: usize) -> String {
+    let text = text.replace("\r\n", "\n");
+    if text.chars().count() <= max {
+        return text.trim().to_string();
+    }
+    let mut out = String::new();
+    for line in text.lines() {
+        if out.chars().count() + line.chars().count() + 1 > max {
+            break;
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    if out.matches("```").count() % 2 == 1 {
+        out.push_str("```\n");
+    }
+    out.push_str("\n…");
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn notes_are_cut_on_a_line_and_close_fences() {
+        let long = format!("# Title\n\n```\n{}\n```\n", "x\n".repeat(50));
+        let out = clip_notes(&long, 40);
+        assert!(out.ends_with('…'));
+        assert_eq!(out.matches("```").count() % 2, 0);
+        assert!(out.lines().all(|l| l.len() <= 40));
+        assert_eq!(clip_notes("  short  ", 40), "short");
+    }
     #[test]
     fn compares_like_people_do() {
         assert!(newer("v0.03.3.4", "v0.03.3.3"));

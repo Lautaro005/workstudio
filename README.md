@@ -47,6 +47,7 @@ command: `workstudio` opens it, `workstudio update` updates it, `workstudio unin
 | **Notifications** | brain vault changes, Lumina meetings, apps that start or stop, new versions — in the app and as system notifications. |
 | **Updates** | Checks GitHub releases and npm every few hours; updates each app and CLI from a terminal and reads the installed version again when the command ends; WorkStudio updates itself (signed bundles). |
 | **Models** | Settings → Models: choose which models of each provider show in the chat picker and add your own by ID. |
+| **llama.cpp** | Start `llama-server` from Apps and use Llama Chat inside WorkStudio or in the browser, with the MCP servers of brain, Lumina, OpenBlocks and OpenCue already added. |
 
 ### One MCP server
 
@@ -100,6 +101,12 @@ HTTP servers you add are passed next to it, as they are. The servers it carries:
   `127.0.0.1:9931` and `:8080`) and, in router mode, uses `GET /models`, `POST /models/load`, `/models/unload`,
   `POST /models` (download) and `DELETE /models?model=` to manage models from Settings → Models. Optional
   `llamacpp_key` is sent as a Bearer token. The chat runs `llamacpp:<model>` through `run_openai` in `chat.rs`.
+- **llama.cpp with the family's tools**: when WorkStudio starts `llama-server` it runs
+  `llama-server --host 127.0.0.1 --port 9931 --mcp-servers-config ~/.workstudio/mcp/llamacpp.json` (router mode, local
+  only). That file lists the stdio MCP server of each installed app (brain, Lumina, OpenBlocks, OpenCue), so Llama Chat
+  shows their tools as `<app>_<tool>`. It is rewritten with the other generated configs; the switch is
+  `llamacpp_mcp` (Settings → Models → llama.cpp). Builds without `--mcp-servers-config` start without it. The app page
+  and **Open in the browser** follow the address where the server actually answers (9931, 8080 or `llamacpp_url`).
 - **Skills on/off**: Settings → Chat lists them by origin; the ones turned off (`skills_disabled` in `settings.json`)
   are left out of `skills_list`, projects, automations and the model's catalog.
 - **Second brain**: with the OpenBlocks pill on, `prompt.rs` adds a section that makes the model read the vault's
@@ -162,7 +169,7 @@ npx tauri build      # bundles (set TAURI_SIGNING_PRIVATE_KEY for updater artifa
 ```
 
 Rust checks (what CI runs): `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` in
-`apps/desktop/src-tauri`.
+`apps/desktop/src-tauri`. CI also runs `npx tsc --noEmit`, `npm audit --omit=dev`, `cargo audit` and gitleaks.
 
 Stack: Tauri 2 + Rust (portable-pty, ureq, toml_edit) and React 19 + TypeScript + zustand + xterm.js. Same family
 pattern as [brain](https://github.com/Lautaro005/brain), [OpenCue](https://github.com/Lautaro005/opencue) and
@@ -170,9 +177,11 @@ pattern as [brain](https://github.com/Lautaro005/brain), [OpenCue](https://githu
 
 ## Releasing
 
-Bump the version in `apps/desktop/package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, add a
-`CHANGELOG.md` entry, then push a tag `vX.Y.Z`. The Release workflow builds macOS (universal), Linux and Windows
-installers plus `latest.json` for the updater. It needs the repository secret `TAURI_SIGNING_PRIVATE_KEY` (the key
+Bump the version in `apps/desktop/package.json` (and its lock), `src-tauri/Cargo.toml` and
+`src-tauri/tauri.conf.json`, add a `## X.Y.Z` entry to `CHANGELOG.md` and merge to `main`. The **Tag** workflow
+checks that they agree (`.github/scripts/check_version.py`, also run by CI), creates the tag `vX.Y.Z` and calls the
+**Release** workflow, which builds macOS (universal), Linux and Windows installers plus `latest.json` for the updater.
+Pushing a tag by hand still works. It needs the repository secret `TAURI_SIGNING_PRIVATE_KEY` (the key
 whose public half is in `tauri.conf.json`).
 
 ## License

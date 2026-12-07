@@ -524,4 +524,14 @@ export const EN: Record<string, string> = {
   Descargar: "Download",
   "Descarga iniciada": "Download started",
   "Este servidor se inició con un modelo fijo. Para cargar, descargar y borrar modelos desde acá, iniciá llama-server sin -m (modo router).": "This server was started with a fixed model. To load, download and delete models from here, start llama-server without -m (router mode).",
+  // llama.cpp + the family's MCP servers (0.1.6)
+  "Herramientas de la familia WorkStudio": "WorkStudio family tools",
+  "Tu llama-server no tiene --mcp-servers-config todavía: actualizá llama.cpp para que Llama Chat use brain, Lumina, OpenBlocks y OpenCue.":
+    "Your llama-server doesn't have --mcp-servers-config yet: update llama.cpp so Llama Chat can use brain, Lumina, OpenBlocks and OpenCue.",
+  "Al iniciar llama.cpp desde WorkStudio, Llama Chat recibe estos servidores MCP: {list}.": "When WorkStudio starts llama.cpp, Llama Chat gets these MCP servers: {list}.",
+  "Al iniciar llama.cpp desde WorkStudio, Llama Chat recibe los servidores MCP de las apps instaladas (brain, Lumina, OpenBlocks, OpenCue).":
+    "When WorkStudio starts llama.cpp, Llama Chat gets the MCP servers of your installed apps (brain, Lumina, OpenBlocks, OpenCue).",
+  "Si iniciás llama-server por tu cuenta, sumale esta opción (o reinicialo desde acá):": "If you start llama-server yourself, add this option (or restart it from here):",
+  "llama.cpp reiniciado con las herramientas de la familia": "llama.cpp restarted with the family's tools",
+  "Reiniciar llama.cpp con las herramientas": "Restart llama.cpp with the tools",
 };

@@ -239,10 +239,243 @@ fn delete_at(base: &str, model: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+// ---------- WorkStudio starts llama-server: address, MCP servers of the family ----------
+
+/// The catalog's llama.cpp entry (or an app the user added that runs `llama-server`).
+pub fn is_llamacpp(app: &crate::catalog::AppDef) -> bool {
+    app.id == "llamacpp"
+        || app.cli == "llama-server"
+        || app.start.here().split_whitespace().next() == Some("llama-server")
+}
+
+/// True for 127.0.0.1, ::1 and localhost: the only addresses WorkStudio starts llama-server on.
+pub fn is_loopback_url(url: &str) -> bool {
+    url.parse::<tauri::Url>()
+        .ok()
+        .and_then(|u| u.host_str().map(|h| h.trim_matches(['[', ']']).to_string()))
+        .map(|h| h == "127.0.0.1" || h == "localhost" || h == "::1")
+        .unwrap_or(false)
+}
+
+/// Port to start llama-server on: the one in the configured URL when it is local, else 9931.
+pub fn local_port() -> u16 {
+    let cfg = configured_url();
+    if !cfg.is_empty() && is_loopback_url(&cfg) {
+        if let Some(p) = cfg.parse::<tauri::Url>().ok().and_then(|u| u.port()) {
+            return p;
+        }
+    }
+    DEFAULT_PORTS[0]
+}
+
+/// Address of llama.cpp's own web interface (Llama Chat): where it answers now, else where
+/// WorkStudio would start it.
+pub fn ui_url() -> String {
+    let base = find().unwrap_or_else(|| {
+        let cfg = configured_url();
+        if cfg.is_empty() {
+            format!("http://127.0.0.1:{}", local_port())
+        } else {
+            cfg
+        }
+    });
+    format!("{}/", base.trim_end_matches('/'))
+}
+
+/// Settings → Models → llama.cpp: "Add the MCP servers of the WorkStudio family" (on by default).
+pub fn mcp_enabled() -> bool {
+    crate::settings::load()
+        .extra
+        .get("llamacpp_mcp")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true)
+}
+
+/// `~/.workstudio/mcp/llamacpp.json`, passed with `--mcp-servers-config`.
+pub fn mcp_config_path() -> std::path::PathBuf {
+    crate::paths::ws_dir().join("mcp").join("llamacpp.json")
+}
+
+/// Per-call timeout: OpenCue agents can work for minutes; the rest answer quickly.
+fn timeout_for(source: &str) -> u64 {
+    if source == "app:opencue" {
+        960_000
+    } else {
+        120_000
+    }
+}
+
+/// The family's MCP servers (brain, Lumina, OpenBlocks, OpenCue… only the installed and enabled
+/// ones) in llama-server's Cursor-compatible format. Each app is its own server, so Llama Chat
+/// lists them by name (`brain_search_knowledge`, `lumina_search`…). HTTP servers are left out:
+/// llama-server only runs stdio servers.
+pub fn family_mcp_json(list: &[crate::mcp::Server]) -> Value {
+    let mut servers = serde_json::Map::new();
+    for s in list
+        .iter()
+        .filter(|s| s.active() && !s.is_http() && s.source.starts_with("app:"))
+    {
+        let mut entry = json!({
+            "command": s.command,
+            "args": s.args,
+            "timeout_ms": timeout_for(&s.source),
+        });
+        if !s.env.is_empty() {
+            entry["env"] = json!(s.env);
+        }
+        servers.insert(s.name.clone(), entry);
+    }
+    json!({ "mcpServers": servers })
+}
+
+/// Writes the file (called with the rest of the generated MCP configs).
+pub fn write_mcp_config(list: &[crate::mcp::Server]) -> anyhow::Result<()> {
+    let v = family_mcp_json(list);
+    crate::paths::write_atomic(&mcp_config_path(), &serde_json::to_string_pretty(&v)?)?;
+    Ok(())
+}
+
+/// Whether this `llama-server` knows `--mcp-servers-config` (builds from mid-2026 on).
+pub fn supports_mcp() -> bool {
+    static CACHE: std::sync::Mutex<Option<(String, bool)>> = std::sync::Mutex::new(None);
+    let bin = which::which("llama-server")
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if bin.is_empty() {
+        return false;
+    }
+    if let Some((b, ok)) = CACHE.lock().unwrap().as_ref() {
+        if *b == bin {
+            return *ok;
+        }
+    }
+    let ok = std::process::Command::new(&bin)
+        .arg("--help")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .map(|o| {
+            let text = format!(
+                "{}{}",
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            );
+            text.contains("--mcp-servers-config")
+        })
+        .unwrap_or(false);
+    *CACHE.lock().unwrap() = Some((bin, ok));
+    ok
+}
+
+fn quote(arg: &str) -> String {
+    if cfg!(windows) {
+        format!("'{}'", arg.replace('\'', "''"))
+    } else {
+        format!("'{}'", arg.replace('\'', "'\\''"))
+    }
+}
+
+/// The command WorkStudio runs to start llama-server: router mode (no model), only on this
+/// computer (`--host 127.0.0.1`), and with the family's MCP servers when the build supports it.
+/// `--cors-origins localhost` keeps other web pages from calling it (llama-server already does that
+/// once MCP servers are on; it is set explicitly so older builds behave the same).
+pub fn start_command(with_mcp: bool) -> String {
+    let mut cmd = format!("llama-server --host 127.0.0.1 --port {}", local_port());
+    if with_mcp {
+        cmd.push_str(" --mcp-servers-config ");
+        cmd.push_str(&quote(&mcp_config_path().to_string_lossy()));
+    }
+    cmd
+}
+
+/// What `apps::start` runs for llama.cpp.
+pub fn start_for_app() -> String {
+    let with_mcp = mcp_enabled() && supports_mcp() && {
+        let _ = crate::mcp::write_generated();
+        mcp_config_path().exists()
+    };
+    start_command(with_mcp)
+}
+
+/// For Settings → Models: what is configured and how to start it by hand.
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct McpInfo {
+    pub enabled: bool,
+    pub supported: bool,
+    pub path: String,
+    pub servers: Vec<String>,
+    pub command: String,
+    pub ui_url: String,
+}
+
+pub fn mcp_info() -> McpInfo {
+    let list = crate::mcp::servers();
+    let v = family_mcp_json(&list);
+    McpInfo {
+        enabled: mcp_enabled(),
+        supported: supports_mcp(),
+        path: mcp_config_path().to_string_lossy().into_owned(),
+        servers: v["mcpServers"]
+            .as_object()
+            .map(|m| m.keys().cloned().collect())
+            .unwrap_or_default(),
+        command: start_command(true),
+        ui_url: ui_url(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::{Read, Write};
+
+    #[test]
+    fn family_servers_go_to_llama_server_one_per_app() {
+        let mk = |name: &str, source: &str, url: &str, ready: bool| crate::mcp::Server {
+            name: name.into(),
+            command: if url.is_empty() {
+                format!("/bin/{name}")
+            } else {
+                String::new()
+            },
+            args: vec!["mcp".into()],
+            url: url.into(),
+            enabled: true,
+            ready,
+            source: source.into(),
+            ..Default::default()
+        };
+        let list = vec![
+            mk("brain", "app:brain", "", true),
+            mk("opencue", "app:opencue", "", true),
+            mk("lumina", "app:lumina", "", false),
+            mk("remote", "app:x", "https://example.com/mcp", true),
+            mk("mine", "user", "", true),
+        ];
+        let v = family_mcp_json(&list);
+        let m = v["mcpServers"].as_object().unwrap();
+        assert_eq!(
+            m.keys().cloned().collect::<Vec<_>>(),
+            vec!["brain", "opencue"]
+        );
+        assert_eq!(m["brain"]["command"], "/bin/brain");
+        assert_eq!(m["brain"]["args"][0], "mcp");
+        assert_eq!(m["opencue"]["timeout_ms"], 960_000);
+        assert!(m["brain"].get("env").is_none());
+    }
+
+    #[test]
+    fn starts_local_and_in_router_mode() {
+        let cmd = start_command(true);
+        assert!(cmd.starts_with("llama-server --host 127.0.0.1 --port "));
+        assert!(cmd.contains("--mcp-servers-config '"));
+        assert!(!start_command(false).contains("mcp"));
+        assert!(!cmd.contains(" -m "));
+        assert!(is_loopback_url("http://127.0.0.1:9931"));
+        assert!(is_loopback_url("http://localhost:8080/"));
+        assert!(is_loopback_url("http://[::1]:8080"));
+        assert!(!is_loopback_url("http://192.168.1.4:8080"));
+        assert!(!is_loopback_url("not a url"));
+    }
     use std::net::TcpListener;
     use std::sync::{Arc, Mutex};
 

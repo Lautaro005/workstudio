@@ -228,8 +228,11 @@ function Details({ app, onOpen }: { app: AppDef; onOpen: () => void }) {
 export function AppView({ id }: { id: string }) {
   const { apps, statuses, busy, settings, takeAppIntent } = useStore();
   const t = useT();
-  const app = apps.find((a) => a.id === id);
-  const st = app ? statuses[app.id] : undefined;
+  const def = apps.find((a) => a.id === id);
+  const st = def ? statuses[def.id] : undefined;
+  // Some apps answer somewhere else than the catalog says (llama.cpp on :8080 or at the address set
+  // in Settings): the status carries the real address, used for the embedded view and the browser.
+  const app = def && st?.url ? { ...def, url: st.url } : def;
   const wantsApp = () => useStore.getState().appIntent === id || (settings?.open_in_app ?? []).includes(id);
   const [tab, setTab] = useState<"app" | "info">(() => (wantsApp() ? "app" : "info"));
   useEffect(() => {

@@ -84,6 +84,6 @@ jobs:
             Add `-s -- --all` (macOS/Linux) to also install brain, Lumina and OpenCue. What's new: https://lautaro005.github.io/workstudio/#changelog
           releaseDraft: false
           prerelease: false
-          includeUpdaterJson: true
+          uploadUpdaterJson: true
           updaterJsonPreferNsis: true
           args: ${{ matrix.args }}

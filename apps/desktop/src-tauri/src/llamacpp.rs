@@ -30,18 +30,20 @@ fn api_key() -> String {
 }
 
 fn agent(ms: u64) -> ureq::Agent {
-    ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_millis(ms.min(2000)))
-        .timeout(Duration::from_millis(ms))
-        .build()
+    crate::net::agent(Duration::from_millis(ms.min(2000)), Duration::from_millis(ms))
 }
 
-fn with_key(req: ureq::Request) -> ureq::Request {
+/// Like `agent`, but HTTP errors come back as responses so `explain` can show the server's message.
+fn lenient(ms: u64) -> ureq::Agent {
+    crate::net::lenient_agent(Duration::from_millis(ms.min(2000)), Duration::from_millis(ms))
+}
+
+fn with_key<B>(req: ureq::RequestBuilder<B>) -> ureq::RequestBuilder<B> {
     let k = api_key();
     if k.is_empty() {
         req
     } else {
-        req.set("Authorization", &format!("Bearer {k}"))
+        req.header("Authorization", &format!("Bearer {k}"))
     }
 }
 
@@ -49,7 +51,8 @@ fn get_json(url: &str, ms: u64) -> Option<Value> {
     with_key(agent(ms).get(url))
         .call()
         .ok()?
-        .into_json::<Value>()
+        .body_mut()
+        .read_json::<Value>()
         .ok()
 }
 
@@ -67,7 +70,7 @@ pub fn find() -> Option<String> {
         agent(600)
             .get(&format!("{base}/health"))
             .call()
-            .map(|r| r.status() < 500)
+            .map(|r| r.status().as_u16() < 500)
             .unwrap_or(false)
             || get_json(&format!("{base}/v1/models"), 800).is_some()
     })
@@ -173,10 +176,20 @@ fn base_or_err() -> anyhow::Result<String> {
     })
 }
 
-fn explain(e: ureq::Error) -> anyhow::Error {
-    match e {
-        ureq::Error::Status(code, r) => {
-            let body = r.into_string().unwrap_or_default();
+/// Sends a request and turns an HTTP error into a readable message (with the server's body).
+fn checked(
+    res: Result<ureq::http::Response<ureq::Body>, ureq::Error>,
+) -> anyhow::Result<ureq::http::Response<ureq::Body>> {
+    let mut res = res.map_err(|e| anyhow::anyhow!("llama.cpp: {e}"))?;
+    match crate::net::failure(&mut res) {
+        Some((code, body)) => Err(explain(code, body)),
+        None => Ok(res),
+    }
+}
+
+fn explain(code: u16, body: String) -> anyhow::Error {
+    {
+        {
             if code == 404 {
                 anyhow::anyhow!(crate::settings::tr(
                     "Este llama-server no está en modo router (se inició con un modelo): para cargar y descargar modelos desde acá, iniciá llama-server sin -m.",
@@ -186,14 +199,11 @@ fn explain(e: ureq::Error) -> anyhow::Error {
                 anyhow::anyhow!("llama.cpp ({code}): {body}")
             }
         }
-        other => anyhow::anyhow!("llama.cpp: {other}"),
     }
 }
 
 fn post_at(base: &str, path: &str, body: Value, ms: u64) -> anyhow::Result<()> {
-    with_key(agent(ms).post(&format!("{base}{path}")))
-        .send_json(body)
-        .map_err(explain)?;
+    checked(with_key(lenient(ms).post(&format!("{base}{path}"))).send_json(body))?;
     Ok(())
 }
 
@@ -233,9 +243,7 @@ fn delete_at(base: &str, model: &str) -> anyhow::Result<()> {
             _ => format!("%{b:02X}"),
         })
         .collect();
-    with_key(agent(30_000).delete(&format!("{base}/models?model={enc}")))
-        .call()
-        .map_err(explain)?;
+    checked(with_key(lenient(30_000).delete(&format!("{base}/models?model={enc}"))).call())?;
     Ok(())
 }
 

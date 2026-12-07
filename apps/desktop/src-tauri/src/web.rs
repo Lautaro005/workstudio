@@ -77,14 +77,51 @@ fn public_only(netloc: &str) -> std::io::Result<Vec<std::net::SocketAddr>> {
     Ok(addrs)
 }
 
+/// ureq resolver that keeps only public addresses (see `public_only`). It is used for every
+/// connection of the agent, redirects included.
+#[derive(Debug)]
+struct PublicOnly;
+
+impl ureq::unversioned::resolver::Resolver for PublicOnly {
+    fn resolve(
+        &self,
+        uri: &ureq::http::Uri,
+        _config: &ureq::config::Config,
+        _timeout: ureq::unversioned::transport::NextTimeout,
+    ) -> Result<ureq::unversioned::resolver::ResolvedSocketAddrs, ureq::Error> {
+        let host = uri.host().ok_or(ureq::Error::HostNotFound)?;
+        let port = uri.port_u16().unwrap_or(match uri.scheme_str() {
+            Some("http") => 80,
+            _ => 443,
+        });
+        // An IPv6 literal comes with brackets in the URI; `to_socket_addrs` wants them too.
+        let netloc = if host.contains(':') && !host.starts_with('[') {
+            format!("[{host}]:{port}")
+        } else {
+            format!("{host}:{port}")
+        };
+        let mut out = self.empty();
+        for a in public_only(&netloc)?.into_iter().take(16) {
+            out.push(a);
+        }
+        Ok(out)
+    }
+}
+
 fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(6))
-        .timeout(Duration::from_secs(20))
+    let config = ureq::Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(6)))
+        .timeout_global(Some(Duration::from_secs(20)))
         .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15")
-        .redirects(5)
-        .resolver(public_only)
-        .build()
+        .max_redirects(5)
+        // A proxy would resolve the host itself and skip `PublicOnly`.
+        .proxy(None)
+        .build();
+    ureq::Agent::with_parts(
+        config,
+        ureq::unversioned::transport::DefaultConnector::new(),
+        PublicOnly,
+    )
 }
 
 pub fn encode(s: &str) -> String {
@@ -180,7 +217,8 @@ fn ddg(query: &str, max: usize) -> anyhow::Result<Vec<Hit>> {
             encode(query)
         ))
         .call()?
-        .into_string()?;
+        .into_body()
+        .read_to_string()?;
     let mut hits = Vec::new();
     for block in html.split("class=\"result__a\"").skip(1) {
         let Some(h) = block.find("href=\"") else {
@@ -234,7 +272,8 @@ fn wikipedia(query: &str, max: usize) -> anyhow::Result<Vec<Hit>> {
             encode(query)
         ))
         .call()?
-        .into_json()?;
+        .into_body()
+        .read_json()?;
     Ok(v["query"]["search"]
         .as_array()
         .cloned()
@@ -349,9 +388,9 @@ pub fn fetch(url: &str, offset: usize) -> anyhow::Result<String> {
         url.starts_with("http://") || url.starts_with("https://"),
         "Use an http(s) URL"
     );
-    let res = agent().get(url).call()?;
-    let kind = res.content_type().to_string();
-    let body = res.into_string()?;
+    let mut res = agent().get(url).call()?;
+    let kind = res.body().mime_type().unwrap_or("").to_string();
+    let body = res.body_mut().read_to_string()?;
     let text = if kind.contains("html") || body.trim_start().starts_with('<') {
         readable(&body)
     } else {
@@ -401,6 +440,8 @@ mod tests {
             .to_string();
         assert!(err.contains("public"), "{err}");
         assert!(fetch("http://localhost:47770/api/search", 0).is_err());
+        assert!(fetch("http://[::1]:8765/api/version", 0).is_err());
+        assert!(fetch("http://169.254.169.254/latest/meta-data/", 0).is_err());
         assert!(fetch("file:///etc/passwd", 0).is_err());
     }
     #[test]

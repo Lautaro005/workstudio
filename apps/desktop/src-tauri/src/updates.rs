@@ -39,11 +39,13 @@ fn cache() -> &'static Cache {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(4))
-        .timeout(Duration::from_secs(10))
+    ureq::Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(4)))
+        .timeout_global(Some(Duration::from_secs(10)))
         .user_agent(concat!("AI-WorkStudio/", env!("CARGO_PKG_VERSION")))
+        .proxy(None)
         .build()
+        .into()
 }
 
 pub fn github_latest(repo: &str, force: bool) -> Option<Release> {
@@ -61,10 +63,10 @@ pub fn github_latest(repo: &str, force: bool) -> Option<Release> {
     let url = format!("https://api.github.com/repos/{repo}/releases/latest");
     let res = agent()
         .get(&url)
-        .set("Accept", "application/vnd.github+json")
+        .header("Accept", "application/vnd.github+json")
         .call()
         .ok()
-        .and_then(|r| r.into_json::<serde_json::Value>().ok())
+        .and_then(|mut r| r.body_mut().read_json::<serde_json::Value>().ok())
         .map(|v| {
             let s = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
             let notes = clip_notes(&s("body"), NOTES_MAX);
@@ -100,7 +102,7 @@ pub fn npm_latest(pkg: &str, force: bool) -> Option<String> {
         .get(&format!("https://registry.npmjs.org/{pkg}/latest"))
         .call()
         .ok()
-        .and_then(|r| r.into_json::<serde_json::Value>().ok())
+        .and_then(|mut r| r.body_mut().read_json::<serde_json::Value>().ok())
         .and_then(|v| v.get("version").and_then(|x| x.as_str()).map(String::from));
     cache().lock().unwrap().insert(
         key,

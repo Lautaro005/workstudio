@@ -5,6 +5,7 @@ mod chat;
 mod hub;
 mod llamacpp;
 mod mcp;
+mod net;
 mod paths;
 mod projects;
 mod prompt;
@@ -147,7 +148,14 @@ async fn app_import(source: String) -> R<Vec<catalog::AppDef>> {
                 source.trim_start().starts_with("https://"),
                 "Usá una URL https"
             );
-            ureq::get(source.trim()).call()?.into_string()?
+            crate::net::agent(
+                std::time::Duration::from_secs(10),
+                std::time::Duration::from_secs(30),
+            )
+            .get(source.trim())
+            .call()?
+            .into_body()
+            .read_to_string()?
         } else {
             source
         };
@@ -926,7 +934,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
             }
         });
     if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png")) {
-        tray = tray.icon(icon).icon_as_template(true);
+        tray = tray.icon_templated(icon);
     } else if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
     }

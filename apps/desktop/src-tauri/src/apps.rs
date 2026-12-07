@@ -20,17 +20,18 @@ pub struct AppStatus {
 }
 
 fn http_agent(timeout_ms: u64) -> ureq::Agent {
-    ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_millis(timeout_ms))
-        .timeout(Duration::from_millis(timeout_ms * 3))
-        .build()
+    crate::net::agent(
+        Duration::from_millis(timeout_ms),
+        Duration::from_millis(timeout_ms * 3),
+    )
 }
 
 pub fn http_get_text(url: &str, timeout_ms: u64) -> Option<String> {
     let resp = http_agent(timeout_ms).get(url).call().ok()?;
     let mut body = String::new();
     use std::io::Read;
-    resp.into_reader()
+    resp.into_body()
+        .into_reader()
         .take(2_000_000)
         .read_to_string(&mut body)
         .ok()?;
@@ -222,10 +223,10 @@ pub fn stop(app: &AppDef) -> anyhow::Result<()> {
         if !stop.url.is_empty() {
             let mut req = http_agent(1500).post(&stop.url);
             if !stop.header.is_empty() {
-                req = req.set(&stop.header, &stop.value);
+                req = req.header(&stop.header, &stop.value);
             }
-            req.set("Content-Type", "application/json")
-                .send_string("{}")
+            req.header("Content-Type", "application/json")
+                .send("{}")
                 .map_err(|e| anyhow::anyhow!("{e}"))?;
             return Ok(());
         }

@@ -1436,25 +1436,22 @@ fn run_ollama(run: &mut Run, job: &Job) -> anyhow::Result<()> {
     if !job.roots.is_empty() {
         tool_defs.extend(fs_tool_defs());
     }
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(5))
-        .timeout_read(Duration::from_secs(600))
-        .build();
+    let agent = crate::net::streaming_agent(Duration::from_secs(5), Duration::from_secs(600));
     for _round in 0..12 {
         let mut body = json!({"model": job.model, "messages": messages, "stream": true});
         if !tool_defs.is_empty() {
             body["tools"] = json!(tool_defs);
         }
-        let res = agent
+        let mut res = agent
             .post("http://127.0.0.1:11434/api/chat")
             .send_json(body)
-            .map_err(|e| match e {
-                ureq::Error::Status(_, r) => anyhow::anyhow!(r.into_string().unwrap_or_default()),
-                other => anyhow::anyhow!("Ollama: {other}"),
-            })?;
+            .map_err(|e| anyhow::anyhow!("Ollama: {e}"))?;
+        if let Some((_, body)) = crate::net::failure(&mut res) {
+            anyhow::bail!(body);
+        }
         let mut content = String::new();
         let mut calls: Vec<Value> = Vec::new();
-        for line in BufReader::new(res.into_reader()).lines() {
+        for line in BufReader::new(res.into_body().into_reader()).lines() {
             if run.cancelled() {
                 return Ok(());
             }
@@ -1626,10 +1623,7 @@ fn run_openai(run: &mut Run, job: &Job) -> anyhow::Result<()> {
     if !job.roots.is_empty() {
         tool_defs.extend(fs_tool_defs());
     }
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(5))
-        .timeout_read(Duration::from_secs(900))
-        .build();
+    let agent = crate::net::streaming_agent(Duration::from_secs(5), Duration::from_secs(900));
     for _round in 0..12 {
         let mut body = json!({"model": job.model, "messages": messages, "stream": true});
         if !tool_defs.is_empty() {
@@ -1637,23 +1631,22 @@ fn run_openai(run: &mut Run, job: &Job) -> anyhow::Result<()> {
         }
         let mut req = agent.post(&format!("{base}/v1/chat/completions"));
         if !key.is_empty() {
-            req = req.set("Authorization", &format!("Bearer {key}"));
+            req = req.header("Authorization", &format!("Bearer {key}"));
         }
-        let res = req.send_json(body).map_err(|e| match e {
-            ureq::Error::Status(code, r) => {
-                let body = r.into_string().unwrap_or_default();
-                let msg = serde_json::from_str::<Value>(&body)
-                    .ok()
-                    .and_then(|v| v["error"]["message"].as_str().map(String::from))
-                    .unwrap_or(body);
-                anyhow::anyhow!("llama.cpp ({code}): {msg}")
-            }
-            other => anyhow::anyhow!("llama.cpp: {other}"),
-        })?;
+        let mut res = req
+            .send_json(body)
+            .map_err(|e| anyhow::anyhow!("llama.cpp: {e}"))?;
+        if let Some((code, body)) = crate::net::failure(&mut res) {
+            let msg = serde_json::from_str::<Value>(&body)
+                .ok()
+                .and_then(|v| v["error"]["message"].as_str().map(String::from))
+                .unwrap_or(body);
+            anyhow::bail!("llama.cpp ({code}): {msg}");
+        }
         let mut content = String::new();
         // Tool calls arrive in pieces, keyed by their index.
         let mut calls: Vec<(String, String, String)> = Vec::new();
-        for line in BufReader::new(res.into_reader()).lines() {
+        for line in BufReader::new(res.into_body().into_reader()).lines() {
             if run.cancelled() {
                 return Ok(());
             }

@@ -148,11 +148,14 @@ async fn app_import(source: String) -> R<Vec<catalog::AppDef>> {
                 source.trim_start().starts_with("https://"),
                 "Usá una URL https"
             );
-            crate::net::agent(std::time::Duration::from_secs(10), std::time::Duration::from_secs(30))
-                .get(source.trim())
-                .call()?
-                .into_body()
-                .read_to_string()?
+            crate::net::agent(
+                std::time::Duration::from_secs(10),
+                std::time::Duration::from_secs(30),
+            )
+            .get(source.trim())
+            .call()?
+            .into_body()
+            .read_to_string()?
         } else {
             source
         };

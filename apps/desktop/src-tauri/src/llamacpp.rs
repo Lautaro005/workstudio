@@ -30,12 +30,18 @@ fn api_key() -> String {
 }
 
 fn agent(ms: u64) -> ureq::Agent {
-    crate::net::agent(Duration::from_millis(ms.min(2000)), Duration::from_millis(ms))
+    crate::net::agent(
+        Duration::from_millis(ms.min(2000)),
+        Duration::from_millis(ms),
+    )
 }
 
 /// Like `agent`, but HTTP errors come back as responses so `explain` can show the server's message.
 fn lenient(ms: u64) -> ureq::Agent {
-    crate::net::lenient_agent(Duration::from_millis(ms.min(2000)), Duration::from_millis(ms))
+    crate::net::lenient_agent(
+        Duration::from_millis(ms.min(2000)),
+        Duration::from_millis(ms),
+    )
 }
 
 fn with_key<B>(req: ureq::RequestBuilder<B>) -> ureq::RequestBuilder<B> {
@@ -188,17 +194,13 @@ fn checked(
 }
 
 fn explain(code: u16, body: String) -> anyhow::Error {
-    {
-        {
-            if code == 404 {
-                anyhow::anyhow!(crate::settings::tr(
-                    "Este llama-server no está en modo router (se inició con un modelo): para cargar y descargar modelos desde acá, iniciá llama-server sin -m.",
-                    "This llama-server isn't in router mode (it was started with a model): to load and unload models from here, start llama-server without -m."
-                ))
-            } else {
-                anyhow::anyhow!("llama.cpp ({code}): {body}")
-            }
-        }
+    if code == 404 {
+        anyhow::anyhow!(crate::settings::tr(
+            "Este llama-server no está en modo router (se inició con un modelo): para cargar y descargar modelos desde acá, iniciá llama-server sin -m.",
+            "This llama-server isn't in router mode (it was started with a model): to load and unload models from here, start llama-server without -m."
+        ))
+    } else {
+        anyhow::anyhow!("llama.cpp ({code}): {body}")
     }
 }
 

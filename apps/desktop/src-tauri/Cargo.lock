@@ -5481,7 +5481,7 @@ name = "workstudio"
 version = "0.1.6"
 dependencies = [
  "anyhow",
- "base64 0.22.1",
+ "base64 0.23.1",
  "chrono",
  "dirs",
  "portable-pty",

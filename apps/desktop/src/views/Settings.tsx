@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { ExternalLink, FolderOpen, Languages, Loader2, Monitor, Moon, Play, Plus, Square, Sun, Trash2 } from "../components/icons";
-import { call, type ChatModel, type LlStatus, type Skill } from "../lib/api";
+import { ExternalLink, FolderOpen, Languages, Loader2, Monitor, Moon, Play, Plus, RefreshCw, Square, Sun, Trash2 } from "../components/icons";
+import { call, type ChatModel, type LlMcpInfo, type LlStatus, type Skill } from "../lib/api";
 import { GroupedSkills, SearchInput, useSkillSearch } from "../components/skills";
 import { allModels, CUSTOM_PROVIDERS } from "../lib/chatModels";
 import { useStore } from "../lib/store";
@@ -104,7 +104,12 @@ function LlamaCppCard({ hidden, setHidden }: { hidden: Set<string>; setHidden: (
   const [st, setSt] = useState<LlStatus | null>(null);
   const [busy, setBusy] = useState("");
   const [pull, setPull] = useState("");
+  const [mcp, setMcp] = useState<LlMcpInfo | null>(null);
   const load = () => call<LlStatus>("llamacpp_status").then(setSt).catch(() => {});
+  const loadMcp = () => call<LlMcpInfo>("llamacpp_mcp_info").then(setMcp).catch(() => {});
+  useEffect(() => {
+    loadMcp();
+  }, []);
   useEffect(() => {
     load();
     const iv = setInterval(load, 4000);
@@ -159,8 +164,36 @@ function LlamaCppCard({ hidden, setHidden }: { hidden: Set<string>; setHidden: (
               : t("llama.cpp no está instalado. Instalalo, iniciá su servidor sin indicar un modelo (modo router) y gestioná los modelos desde acá o desde su propia interfaz.")}
           </span>
           {!st.installed && <CopyLine text={install} />}
-          <CopyLine text="llama-server --port 9931" />
+          <CopyLine text={mcp?.command ?? "llama-server --host 127.0.0.1 --port 9931"} />
           <span className="small muted">{t("También podés sumarlo desde Apps → llama.cpp para iniciarlo y verlo dentro de WorkStudio.")}</span>
+        </div>
+      )}
+      <div className="set-row">
+        <div className="txt">
+          <b>{t("Herramientas de la familia WorkStudio")}</b>
+          <small>
+            {mcp && !mcp.supported
+              ? t("Tu llama-server no tiene --mcp-servers-config todavía: actualizá llama.cpp para que Llama Chat use brain, Lumina, OpenBlocks y OpenCue.")
+              : mcp && mcp.servers.length
+                ? t("Al iniciar llama.cpp desde WorkStudio, Llama Chat recibe estos servidores MCP: {list}.", { list: mcp.servers.join(", ") })
+                : t("Al iniciar llama.cpp desde WorkStudio, Llama Chat recibe los servidores MCP de las apps instaladas (brain, Lumina, OpenBlocks, OpenCue).")}
+          </small>
+        </div>
+        <Switch
+          on={settings?.llamacpp_mcp !== false}
+          label={t("Herramientas de la familia WorkStudio")}
+          onChange={(v) => saveSettings({ llamacpp_mcp: v }).then(loadMcp)}
+        />
+      </div>
+      {mcp?.enabled && mcp.supported && (
+        <div className="set-row col" style={{ alignItems: "stretch", gap: 8 }}>
+          <span className="small muted">{t("Si iniciás llama-server por tu cuenta, sumale esta opción (o reinicialo desde acá):")}</span>
+          <CopyLine text={mcp.command} />
+          {st?.up && (
+            <button className="btn sm" style={{ alignSelf: "flex-start" }} disabled={busy === "restart"} onClick={() => act("restart", "llamacpp_restart", {}, t("llama.cpp reiniciado con las herramientas de la familia"))}>
+              {busy === "restart" ? <Loader2 className="spin" /> : <RefreshCw />} {t("Reiniciar llama.cpp con las herramientas")}
+            </button>
+          )}
         </div>
       )}
       {st?.up && st.models.length === 0 && <div className="set-row muted small">{t("Todavía no tiene modelos. Descargá uno abajo (por ejemplo ggml-org/gemma-3-4b-it-GGUF:Q4_K_M).")}</div>}

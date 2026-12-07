@@ -264,6 +264,10 @@ export const mock = {
       }
       case "llamacpp_status":
         return llama;
+      case "llamacpp_mcp_info":
+        return { enabled: true, supported: true, path: "~/.workstudio/mcp/llamacpp.json", servers: ["brain", "lumina", "openblocks", "opencue"], command: "llama-server --host 127.0.0.1 --port 9931 --mcp-servers-config '~/.workstudio/mcp/llamacpp.json'", ui_url: "http://127.0.0.1:9931/" };
+      case "llamacpp_restart":
+        return null;
       case "llamacpp_load":
       case "llamacpp_unload": {
         const m = llama.models.find((x: any) => x.id === a.model);

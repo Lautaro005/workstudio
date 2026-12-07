@@ -8,7 +8,7 @@ reports are taken seriously and handled privately.
 
 | Version | Supported |
 |---|---|
-| Latest release (`0.1.x`) | ✅ |
+| Latest release (`0.1.x`, currently 0.1.6) | ✅ |
 | Older | ❌ — please update first (WorkStudio updates itself) |
 
 ## Reporting a vulnerability
@@ -59,12 +59,52 @@ expect. Remove API keys and personal data from logs.
   model opens it; it never runs a skill's files by itself. Only read-only `SKILL.md` files (or brain's flat `skills/*.md`)
   are read. Don't install skills you haven't read. You can turn any skill off in Settings → Chat and it is left out
   of the chat, projects, automations and what the model is told about.
+- **llama.cpp runs the family's MCP servers.** When WorkStudio starts `llama-server` it binds it to `127.0.0.1` (router
+  mode) and passes `--mcp-servers-config ~/.workstudio/mcp/llamacpp.json`, which lists the MCP servers of your
+  installed apps (brain, Lumina, OpenBlocks, OpenCue: the same commands `workstudio mcp` runs). llama-server starts them
+  as child processes with your user's permissions, and with MCP servers on it only accepts browser requests from its
+  own page (`--cors-origins` defaults to `localhost`), so other websites can't call those tools. WorkStudio never adds
+  MCP servers to a llama-server on another address. Turn it off in Settings → Models → llama.cpp.
+- **Web tools only reach the public internet.** The chat's `web__fetch` / `web__search` refuse loopback, private
+  networks (RFC 1918, ULA), link-local (cloud metadata), CGNAT and other non-public addresses when they connect,
+  redirects included, so a page or a prompt can't make the model read your local apps or your LAN.
+- **Private files.** `~/.workstudio` is `0700` and new files in it are `0600` on macOS and Linux (settings with the
+  llama.cpp key, `mcp.json` with environment variables, chats, generated configs). Files of other programs that
+  WorkStudio edits (for example `~/.claude.json`) keep their permissions.
 - **Network.** WorkStudio talks to your apps on 127.0.0.1, to `api.github.com` (latest releases) and to
   `registry.npmjs.org` (latest CLI versions). Nothing about you is sent anywhere.
 - **Updates.** The in-app updater only installs bundles signed with the release key (minisign) from this repository's
   GitHub Releases. Installers are not yet code-signed by Apple or Microsoft.
 - **Manifests.** Apps added by manifest can define commands that WorkStudio runs (start, install, update). Only import
   manifests you trust — the same as running a script from the internet.
+
+## Hardening and controls
+
+WorkStudio is a local-first desktop app with no accounts, servers or telemetry, so most of what SOC 2 / ISO 27001
+cover (identity, tenants, hosting) doesn't apply. What does, and how it is handled (this is alignment with those
+practices, not a certification):
+
+| Area | Control | SOC 2 · ISO 27001 |
+|---|---|---|
+| Isolation of embedded apps | Child webviews get no Tauri commands; only loopback URLs can be embedded | CC6.1 · A.8.3, A.8.27 |
+| Browser hardening | CSP for the main window (`default-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'none'`, `frame-ancestors 'none'`); artifacts in a sandboxed `wsart:` frame with their own CSP, `nosniff`, `no-referrer`, `no-store`; model output rendered as React elements, never raw HTML | CC6.6 · A.8.26, A.8.28 |
+| SSRF | Web tools resolve and connect only to public IPs (also after redirects) | CC6.6 · A.8.20, A.8.28 |
+| Path traversal | Folder tools canonicalize every path and stay inside the attached folders; read-only unless the folder is set to *Edits* | CC6.1 · A.8.3 |
+| Confidentiality at rest | `~/.workstudio` `0700`, new files `0600`, atomic writes, `.bak-workstudio` before editing other programs' configs | C1.1 · A.8.10, A.8.24 |
+| Update integrity | Updater installs only minisign-signed bundles from this repository's releases | CC7.1 · A.8.32 |
+| Supply chain | Lockfiles committed, `npm ci`; CI runs `npm audit` (high/critical fail), `cargo audit`, gitleaks on the full history; actions pinned by commit SHA; least-privilege `permissions`; Dependabot for npm, Cargo and Actions | CC7.1, CC8.1 · A.8.8, A.8.25, A.8.28 |
+| Change management | Every change goes through CI (fmt, clippy, tests, TypeScript, build, version/changelog check); releases are tagged and built by workflows, never from a laptop | CC8.1 · A.8.32 |
+| Vulnerability disclosure | Private advisories, acknowledgement in 7 days, 90-day coordinated disclosure | CC7.3, CC7.4 · A.5.24–A.5.26 |
+
+**Accepted risks** (owner: maintainer, reviewed 2026-12-07): artifacts may load images and scripts from a few public
+CDNs (needed for charts and web pages the model writes) — they run in a sandboxed frame without WorkStudio's commands;
+terminals, automations in *Edits* mode and MCP servers run with your user's permissions by design; DNS answers are
+checked once per connection, which is enough for a desktop app but not a substitute for a network firewall.
+
+**For the maintainer (not verifiable from code):** branch protection on `main` (PR, required checks, no force-push),
+two-factor authentication on the GitHub account, the `TAURI_SIGNING_PRIVATE_KEY` secret kept only in GitHub (rotate it
+if it ever leaks: the public half lives in `tauri.conf.json`), private vulnerability reporting enabled in the
+repository settings, and Apple / Microsoft code signing for the installers.
 
 ## Scope
 

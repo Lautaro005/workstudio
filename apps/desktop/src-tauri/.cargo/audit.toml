@@ -1,0 +1,8 @@
+# cargo audit (run by CI). Vulnerabilities always fail. Exceptions below are reviewed risk decisions.
+[advisories]
+ignore = [
+  # glib 0.18 (VariantStrIter) is unsound; it comes from Tauri's GTK 3 stack on Linux (wry/webkit2gtk)
+  # and has no fix in the 0.18 line Tauri 2 depends on. WorkStudio never calls that API.
+  # Owner: maintainer. Reviewed 2026-12-07; drop when Tauri moves to gtk4-rs / glib >= 0.20.
+  "RUSTSEC-2024-0429",
+]

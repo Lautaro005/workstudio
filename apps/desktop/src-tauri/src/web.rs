@@ -25,12 +25,65 @@ pub fn tool_defs() -> Vec<Value> {
     ]
 }
 
+/// True for addresses on the public internet. Loopback, private (RFC 1918, ULA), link-local (cloud
+/// metadata at 169.254.169.254), CGNAT, multicast, documentation and unspecified ones are not.
+pub fn is_public_ip(ip: std::net::IpAddr) -> bool {
+    use std::net::IpAddr;
+    match ip {
+        IpAddr::V4(v4) => {
+            let o = v4.octets();
+            !(v4.is_loopback()
+                || v4.is_private()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_broadcast()
+                || v4.is_multicast()
+                || v4.is_documentation()
+                || o[0] == 0
+                || (o[0] == 100 && (64..128).contains(&o[1])) // CGNAT 100.64/10
+                || (o[0] == 198 && (o[1] == 18 || o[1] == 19)) // benchmarking
+                || o[0] >= 240)
+        }
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_public_ip(IpAddr::V4(v4));
+            }
+            let s = v6.segments();
+            !(v6.is_loopback()
+                || v6.is_unspecified()
+                || v6.is_multicast()
+                || (s[0] & 0xfe00) == 0xfc00 // unique local fc00::/7
+                || (s[0] & 0xffc0) == 0xfe80 // link-local fe80::/10
+                || (s[0] == 0x2001 && s[1] == 0x0db8)) // documentation
+        }
+    }
+}
+
+/// Resolves a host and keeps only public addresses. Every connection of the web tools (including
+/// each redirect) goes through it, so a page or a prompt can't make `web__fetch` read the user's
+/// local apps (brain, Lumina, llama.cpp…) or the network around them (SSRF), even with DNS tricks.
+fn public_only(netloc: &str) -> std::io::Result<Vec<std::net::SocketAddr>> {
+    use std::net::ToSocketAddrs;
+    let addrs: Vec<_> = netloc
+        .to_socket_addrs()?
+        .filter(|a| is_public_ip(a.ip()))
+        .collect();
+    if addrs.is_empty() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "web tools only reach public internet addresses (local and private networks are blocked)",
+        ));
+    }
+    Ok(addrs)
+}
+
 fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(6))
         .timeout(Duration::from_secs(20))
         .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15")
         .redirects(5)
+        .resolver(public_only)
         .build()
 }
 
@@ -322,6 +375,34 @@ pub fn fetch(url: &str, offset: usize) -> anyhow::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn web_tools_never_reach_local_or_private_addresses() {
+        for ip in [
+            "127.0.0.1",
+            "10.0.0.8",
+            "192.168.1.1",
+            "172.16.4.4",
+            "169.254.169.254",
+            "0.0.0.0",
+            "100.64.0.1",
+            "::1",
+            "fe80::1",
+            "fd00::1",
+            "::ffff:127.0.0.1",
+        ] {
+            assert!(!is_public_ip(ip.parse().unwrap()), "{ip} should be blocked");
+        }
+        for ip in ["1.1.1.1", "140.82.112.3", "2606:4700:4700::1111"] {
+            assert!(is_public_ip(ip.parse().unwrap()), "{ip} should be allowed");
+        }
+        let err = fetch("http://127.0.0.1:8765/api/version", 0)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("public"), "{err}");
+        assert!(fetch("http://localhost:47770/api/search", 0).is_err());
+        assert!(fetch("file:///etc/passwd", 0).is_err());
+    }
     #[test]
     fn text_from_html() {
         let t = readable("<html><head><title>x</title></head><body><script>var a=1</script><h1>Hola &amp; chau</h1><p>uno<br>dos</p><ul><li>a</li></ul></body></html>");

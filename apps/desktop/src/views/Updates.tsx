@@ -7,6 +7,7 @@ import { useStore } from "../lib/store";
 import { Glyph, Logo, termLook } from "../components/ui";
 import { openUrl } from "../lib/open";
 import { useT } from "../lib/i18n";
+import { Markdown } from "../components/Markdown";
 
 /** WorkStudio's own update (signed bundle from the GitHub release). */
 export function useSelfUpdate() {
@@ -80,7 +81,7 @@ export function Updates() {
           </div>
           {u.available && u.notes && (
             <div className="upd-notes" tabIndex={0} role="region" aria-label={t("Notas de la versión")}>
-              {u.notes}
+              <Markdown text={u.notes} />
             </div>
           )}
         </div>

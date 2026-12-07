@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.1.6 — 2026-12-07
+
+- **llama.cpp gets the tools of the whole family.** When WorkStudio starts `llama-server` (Apps → llama.cpp), it
+  passes `--mcp-servers-config ~/.workstudio/mcp/llamacpp.json`: the MCP servers of brain, Lumina, OpenBlocks and
+  OpenCue (the installed and enabled ones), one per app, so **Llama Chat**, llama.cpp's own web interface, lists them on
+  its MCP page and its models can call `brain_search_knowledge`, `lumina_get_meeting`, `openblocks_search_pages`… The file is
+  rewritten whenever the MCP list changes. Needs a `llama-server` with `--mcp-servers-config` (builds from mid-2026);
+  with an older one WorkStudio starts it as before and says so. **Settings → Models → llama.cpp** has a switch for it,
+  the exact command to start it by hand and **Restart llama.cpp with the tools**.
+- **Fix: llama.cpp's interface didn't load from WorkStudio.** The app page, the embedded view and **Open in the
+  browser** always pointed to `127.0.0.1:9931`, even when `llama-server` answered on `:8080` (older builds) or at the
+  address set in Settings → Models. They now follow the address where it actually answers. WorkStudio starts it on
+  `127.0.0.1` in router mode, and an embedded view whose app moved navigates to the new address.
+- **When an app doesn't start, WorkStudio says why.** If it isn't answering after ~10 s and its process is gone, the
+  error shows the last lines of its log (`~/.workstudio/logs/<app>.log`): a port in use, an old build, a missing model.
+- **Fix: release notes in Updates.** The box under an app with a new version now shows the notes **as Markdown**
+  (headings, lists, links, code) instead of raw characters, and **scrolls** on its own with the wheel, the trackpad
+  or the keyboard. Long notes are cut at a line, never in the middle of a code block (up to 8,000 characters).
+- **OpenCue joins the shared MCP by itself.** Until you pick an agent in MCP, the first OpenCue agent exposes its
+  tools, so OpenCue is part of `workstudio mcp`, the chat and llama.cpp like the other apps. The workspace's
+  `AGENTS.md` now describes OpenBlocks too.
+- **Security hardening** (aligned with SOC 2 / ISO 27001 practices — see SECURITY.md):
+  - `web__fetch` and `web__search` only reach **public internet addresses**: loopback, private networks, link-local
+    (cloud metadata) and the like are refused at connection time, redirects included, so a web page or a prompt can't
+    make the chat read your local apps (SSRF).
+  - `~/.workstudio` is now readable only by you (`0700`), and new files there are created `0600` (settings with the
+    llama.cpp key, MCP servers with their environment variables, chats). Configs of other programs keep their mode.
+  - Stricter CSP for the main window (`object-src 'none'`, `base-uri 'self'`, `form-action 'none'`,
+    `frame-ancestors 'none'`); artifacts are served with `nosniff`, `no-referrer` and `no-store`.
+  - Dependencies: `cargo audit` found 10 known vulnerabilities in the Rust lockfile; all are patched by updating
+    `tauri-plugin-updater` (2.14.1, `zip` 9.9), `serde_json`, `url`, `cookie`, `rustix` and two yanked crates.
+    `npm audit` is clean.
+  - CI: least-privilege `permissions`, every action pinned by commit SHA, `npm audit`, `cargo audit`, a gitleaks scan
+    of the full history, a TypeScript check and a version/changelog check. Dependabot for npm, Cargo and Actions.
+- **Releases tag themselves.** A new `Tag` workflow creates `vX.Y.Z` when a version bump reaches `main` (the three
+  version files agree and CHANGELOG.md has the entry) and builds the release; nothing happens if the tag exists.
+
 ## 0.1.5 — 2026-11-16
 
 - **llama.cpp.** The chat can now use models served by [llama.cpp](https://github.com/ggml-org/llama.cpp)'s

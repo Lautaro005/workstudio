@@ -13,6 +13,10 @@ pub struct AppStatus {
     pub version: Option<String>,
     /// Something that tells where it is installed (folder, .app or command path).
     pub location: Option<String>,
+    /// Where its web interface answers when that is not the catalog's `url` (llama.cpp on another
+    /// port or at the address set in Settings → Models).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
 }
 
 fn http_agent(timeout_ms: u64) -> ureq::Agent {
@@ -139,8 +143,21 @@ fn version(app: &AppDef, running: bool) -> Option<String> {
 
 pub fn status(app: &AppDef, with_version: bool) -> AppStatus {
     let location = location(app);
+    let mut url = None;
     let running = match app.kind.as_str() {
         "native" => process_running(&app.process),
+        _ if crate::llamacpp::is_llamacpp(app) => {
+            // llama-server can answer on 9931, on 8080 (older builds) or at the configured address:
+            // follow it there instead of trusting the catalog's fixed URL.
+            let found = crate::llamacpp::find();
+            if let Some(base) = &found {
+                let ui = format!("{}/", base.trim_end_matches('/'));
+                if ui != app.url {
+                    url = Some(ui);
+                }
+            }
+            found.is_some()
+        }
         _ => healthy(app) || (app.health.is_none() && process_running(&app.process)),
     };
     let installed = location.is_some() || running;
@@ -154,6 +171,7 @@ pub fn status(app: &AppDef, with_version: bool) -> AppStatus {
             None
         },
         location,
+        url,
     }
 }
 
@@ -161,7 +179,21 @@ pub fn start(app: &AppDef) -> anyhow::Result<()> {
     if app.kind == "native" {
         return open_native(app);
     }
-    let cmd = app.start.here();
+    let llama;
+    let plain_llama = {
+        let c = app.start.here();
+        c.starts_with("llama-server")
+            && !c.contains(" -m ")
+            && !c.contains("--model")
+            && !c.contains("-hf ")
+            && !c.contains("--mcp-servers")
+    };
+    let cmd = if crate::llamacpp::is_llamacpp(app) && (app.builtin || plain_llama) {
+        llama = crate::llamacpp::start_for_app();
+        llama.as_str()
+    } else {
+        app.start.here()
+    };
     anyhow::ensure!(
         !cmd.is_empty(),
         "{} no tiene un comando para iniciar",
@@ -174,6 +206,15 @@ pub fn start(app: &AppDef) -> anyhow::Result<()> {
         app.name
     );
     shellenv::spawn_detached(&app.id, cmd)
+}
+
+/// The last lines an app wrote to its log (`~/.workstudio/logs/<id>.log`) — shown when it does not
+/// come up, so "it doesn't load" has a reason (a port in use, an old build, a missing model…).
+pub fn log_tail(id: &str, lines: usize) -> String {
+    let path = crate::paths::logs_dir().join(format!("{id}.log"));
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let all: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+    all[all.len().saturating_sub(lines)..].join("\n")
 }
 
 pub fn stop(app: &AppDef) -> anyhow::Result<()> {

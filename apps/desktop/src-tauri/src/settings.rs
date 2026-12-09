@@ -18,6 +18,9 @@ pub struct Settings {
     pub autostart: Vec<String>,
     /// app id -> its MCP server is part of the shared config (missing = on)
     pub mcp_apps: BTreeMap<String, bool>,
+    /// The family apps (brain, Lumina, OpenBlocks, OpenCue) go in the shared `workstudio` server
+    /// that other AIs, the terminals and the URL access get. Off = only the servers added by hand.
+    pub mcp_family: bool,
     /// Agent of OpenCue whose tools are exposed by `opencue mcp-serve`.
     pub opencue_agent: String,
     pub terminal_font_size: u32,
@@ -43,6 +46,7 @@ impl Default for Settings {
             update_interval_hours: 6,
             autostart: Vec::new(),
             mcp_apps: BTreeMap::new(),
+            mcp_family: true,
             opencue_agent: String::new(),
             terminal_font_size: 13,
             terminal_shell: String::new(),

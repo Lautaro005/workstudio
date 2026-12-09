@@ -14,6 +14,7 @@ Key facts:
 - Chat models: Claude Code (Opus/Sonnet/Haiku latest and versions such as Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.1), Codex (the account's models plus known GPT versions, with a "latest" per family), Gemini CLI, any Ollama model, llama.cpp models (llama-server, with load / unload / download / delete in Settings → Models) and OpenCue agents.
 - Speech to text (0.1.5): a microphone button in the chat dictates with the system's speech recognition (Web Speech API; Apple's dictation on macOS). Every list of skills has a search box, and Settings → Chat lists skills by origin with a click to turn each one off or on.
 - llama.cpp with the family's tools (0.1.6): when WorkStudio starts `llama-server` (local, router mode) it passes `--mcp-servers-config ~/.workstudio/mcp/llamacpp.json` with the MCP servers of brain, Lumina, OpenBlocks and OpenCue, so Llama Chat can use them. Web tools only reach public addresses; `~/.workstudio` is private (0700/0600); releases are tagged automatically when the version changes on main.
+- Use with another AI (0.1.7): MCP → Use with another AI chooses whether the family apps go in the shared `workstudio` server and shares it on this computer or by URL (`workstudio mcp --http` on 127.0.0.1:8771, published with Tailscale Funnel, ngrok or Cloudflare, secret token, read-only by default).
 - Data lives in `~/.workstudio` (override with `WORKSTUDIO_HOME`). Add your own apps in `~/.workstudio/apps.json`.
 - License: Apache-2.0 with the Commons Clause (free to use, modify and share; not to sell).
 

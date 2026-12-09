@@ -57,6 +57,11 @@ let statuses = [
   { id: "openblocks", installed: true, running: true, version: "0.1.0", location: "~/.openblocks" },
 ];
 
+let remote = {
+  enabled: false, mode: "tailscale", read_only: true, port: 8771, funnel_port: 8443, has_ngrok_token: false, ngrok_domain: "", has_cf_token: false, cf_hostname: "",
+  server_running: false, server_ready: false, tunnel_running: false, url: "", local_url: "http://127.0.0.1:8771/3f9c…a71e/mcp", action_url: "", fatal: "", missing: "",
+  tools: { tailscale: true, ngrok: false, cloudflared: true }, log: [] as string[],
+};
 let notes = [
   { id: 1, ts: now - 1000 * 60 * 2, app: "brain", kind: "activity", title: "brain: 3 cambios en el vault", body: "projects/workstudio.md · memory/2026-10-26.md · skills/notas.md", read: false, action: "app:brain" },
   { id: 2, ts: now - 1000 * 60 * 18, app: "lumina", kind: "activity", title: "Reunión terminada", body: "Lumina está escribiendo las notas y el resumen.", read: false, action: "app:lumina" },
@@ -320,6 +325,21 @@ export const mock = {
         return { claude_config: "/Users/you/.workstudio/mcp/claude.json", workspace: "/Users/you/.workstudio/workspace", codex_args: ["-c", 'mcp_servers.brain.command="uv"'], count: 2, names: ["brain", "lumina"] };
       case "mcp_preview":
         return { claude: JSON.stringify({ mcpServers: { workstudio: { type: "stdio", command: "/Applications/AI WorkStudio.app/Contents/MacOS/workstudio", args: ["mcp"] } } }, null, 2), codex: '[mcp_servers.workstudio]\ncommand = "/Applications/AI WorkStudio.app/Contents/MacOS/workstudio"\nargs = ["mcp"]\n', workspace: "/Users/you/.workstudio/workspace", members: ["brain", "lumina"] };
+      case "remote_status":
+        return remote;
+      case "remote_save":
+        remote = { ...remote, ...(a.changes.mode ? { mode: a.changes.mode } : {}), ...(a.changes.read_only !== undefined ? { read_only: a.changes.read_only } : {}) };
+        return null;
+      case "remote_start":
+        remote = { ...remote, enabled: true, server_running: true, server_ready: true, tunnel_running: true, url: "https://mac-studio.tail1234.ts.net:8443/3f9c…a71e/mcp", log: ["Available on the internet:", "", "https://mac-studio.tail1234.ts.net:8443/", "|-- proxy http://127.0.0.1:8771"] };
+        return null;
+      case "remote_stop":
+        remote = { ...remote, enabled: false, url: "" };
+        return null;
+      case "remote_regenerate":
+        return null;
+      case "remote_test":
+        return { ok: true, code: "", tools: 23, detail: "" };
       case "opencue_agents":
         return [
           { id: "a1", name: "Codex" },

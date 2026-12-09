@@ -163,6 +163,16 @@ pub fn active() -> Vec<Server> {
     servers().into_iter().filter(|s| s.active()).collect()
 }
 
+/// What the shared server carries: the active servers, without the family apps when the user
+/// turned them off (MCP → Use with another AI). The chat picks its own servers and ignores this.
+pub fn shared() -> Vec<Server> {
+    let family = crate::settings::load().mcp_family;
+    active()
+        .into_iter()
+        .filter(|s| family || !s.source.starts_with("app:"))
+        .collect()
+}
+
 pub const HUB: &str = "workstudio";
 
 /// WorkStudio itself as one MCP server (`workstudio mcp`) that carries the tools of every active
@@ -195,7 +205,7 @@ pub fn hub_server(only: Option<&[String]>) -> Server {
 /// What the agents get: the hub (when there is a local server to carry) plus HTTP servers, which
 /// the hub does not proxy.
 pub fn published() -> Vec<Server> {
-    let list = active();
+    let list = shared();
     let mut out = Vec::new();
     if list.iter().any(|s| !s.is_http()) {
         out.push(hub_server(None));
@@ -318,7 +328,7 @@ pub fn codex_flags(list: &[Server]) -> Vec<String> {
 
 /// Writes every generated file. Called at startup and whenever the list changes.
 pub fn write_generated() -> anyhow::Result<()> {
-    let members = active();
+    let members = shared();
     // llama-server runs stdio MCP servers itself (`--mcp-servers-config`): one entry per app.
     crate::llamacpp::write_mcp_config(&servers())?;
     let list = published();
@@ -409,7 +419,7 @@ pub struct LaunchInfo {
 }
 
 pub fn launch_info() -> LaunchInfo {
-    let members = active();
+    let members = shared();
     let list = published();
     let mut codex_args = Vec::new();
     for f in codex_flags(&list) {

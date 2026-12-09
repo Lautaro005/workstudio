@@ -8,7 +8,7 @@ reports are taken seriously and handled privately.
 
 | Version | Supported |
 |---|---|
-| Latest release (`0.1.x`, currently 0.1.6) | ✅ |
+| Latest release (`0.1.x`, currently 0.1.7) | ✅ |
 | Older | ❌ — please update first (WorkStudio updates itself) |
 
 ## Reporting a vulnerability
@@ -35,6 +35,16 @@ expect. Remove API keys and personal data from logs.
 - **MCP config writes are scoped and reversible.** Connecting a client only adds or replaces the servers WorkStudio
   manages; the first write keeps a `.bak-workstudio` copy of the original file. Disconnecting removes only those servers.
   Server definitions, including environment variables you add, live in `~/.workstudio/mcp.json` on your machine.
+- **URL access is off by default, token-protected and read-only by default.** MCP → Use with another AI → By URL
+  starts `workstudio mcp --http` on `127.0.0.1:8771` only, and a tunnel you choose (Tailscale Funnel on port 8443,
+  ngrok, or Cloudflare) publishes it. Every request needs the secret token (in the path `/<token>/mcp` or as
+  `Authorization: Bearer`, compared in constant time); without it the answer is a plain 404. The token is read on every
+  request, so *Make a new secret URL* cuts the old one at once. In read-only mode (the default) only tools that read
+  (an MCP `readOnlyHint`, or names like `list_`, `read_`, `get_`, `search`) are listed and callable; turning it off lets
+  the remote AI write, delete and message your agents, so only do it for AIs you trust. Tunnel tokens (ngrok
+  authtoken, Cloudflare tunnel token) are stored in `~/.workstudio/remote.json` (0600) and reach the tunnel through
+  environment variables, never the command line or the logs. WorkStudio never downloads tunnel programs; it uses the
+  ones you installed. The family apps can be left out of the shared server entirely.
 - **Automations run with the permissions you give them.** An automation is a saved chat prompt with a model, pills,
   skills and an optional working folder. It runs while WorkStudio is open and does what the same chat could do: the
   pills it has on (brain, Lumina, OpenBlocks, web), and, only if you set the folder to *Edits*, create or change

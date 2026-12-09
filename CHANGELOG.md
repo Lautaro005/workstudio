@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.7 — 2026-12-09
+
+- **MCP → Use with another AI** (it was "Generated config"). One place to share WorkStudio's tools with other AIs:
+  - **What it includes**: a switch for the **WorkStudio family apps** (brain, Lumina, OpenBlocks, OpenCue), with each
+    app's own switch under it. Off, the shared `workstudio` server only carries the servers you added. It applies to
+    the clients you connect, the URL and WorkStudio's terminals; the chat keeps choosing its tools with its pills.
+  - **On this computer**: connect Claude Code, Claude Desktop, Codex, Cursor, Gemini CLI or Windsurf in one click, or
+    copy the config by hand (the JSON, Codex's `config.toml` and the terminals' workspace, as before).
+  - **By URL (cloud)**, for AIs that can't start a command on your computer (Claude.ai, ChatGPT, Manus and other web
+    agents), like brain's URL access. WorkStudio runs `workstudio mcp --http` on `127.0.0.1:8771` and publishes it with
+    the tunnel you pick: **Tailscale Funnel** (recommended, fixed and free URL; WorkStudio uses Funnel port 8443 so it
+    can live next to brain's), **ngrok** (fixed URL with your account's free domain), **Cloudflare quick** (no account,
+    the URL changes) or **Cloudflare named** (your domain). **Only on this computer** gives an `http://127.0.0.1` URL for
+    local apps that ask for a URL. The URL carries a secret token; **Test the URL** checks it end to end like a cloud
+    AI would, and **Make a new secret URL** cuts the old one at once.
+  - **Read-only by default**: over the URL the AI only sees and calls the tools that read. Turn it off only for AIs you
+    trust.
+  - WorkStudio finds Tailscale, ngrok and cloudflared (also the one brain downloads) but never downloads them. If a
+    tunnel fails in a way retrying won't fix (no Tailscale session, a wrong token) it stops and says so, with
+    **Retry**; Tailscale's "turn on Funnel" link shows up as a button. A server or tunnel that dies (sleep, a crash)
+    comes back on its own, and the access turns itself back on when WorkStudio opens if you left it on.
+- `workstudio mcp --http [--port N]` serves the hub over Streamable HTTP (stateless, JSON answers, no SSE: quick
+  tunnels don't carry it). `GET`/`DELETE` answer 405; a trailing slash is accepted.
+
 ## 0.1.6 — 2026-12-07
 
 - **llama.cpp gets the tools of the whole family.** When WorkStudio starts `llama-server` (Apps → llama.cpp), it

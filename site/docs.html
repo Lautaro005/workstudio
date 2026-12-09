@@ -362,7 +362,14 @@
 <tr><td>Codex</td><td><code>~/.codex/config.toml</code></td></tr>
 <tr><td>Cursor, Gemini, Windsurf</td><td>Su <code>mcp.json</code> o <code>settings.json</code></td></tr>
 </table></div>
-<p>La primera vez guarda una copia <code>.bak-workstudio</code> del archivo. Si ya tenías brain, Lumina, OpenCue u OpenBlocks sueltos, los saca para que nada aparezca dos veces. Desconectar quita solo lo que puso WorkStudio. La pestaña Config generada muestra el JSON listo para copiar.</p>
+<p>La primera vez guarda una copia <code>.bak-workstudio</code> del archivo. Si ya tenías brain, Lumina, OpenCue u OpenBlocks sueltos, los saca para que nada aparezca dos veces. Desconectar quita solo lo que puso WorkStudio.</p>
+<h3>Usar con otra IA</h3>
+<p>La pestaña <b>Usar con otra IA</b> (antes «Config generada») junta todo para compartir las herramientas:</p>
+<ul>
+<li><b>Qué incluye</b>: un interruptor para las <b>apps de la familia WorkStudio</b> (brain, Lumina, OpenBlocks, OpenCue), con uno por app. Apagado, el servidor <code>workstudio</code> solo lleva los servidores que agregaste vos. Vale para los clientes conectados, la URL y las terminales; el chat elige con sus botones.</li>
+<li><b>En esta compu</b>: conectar una app con un clic o copiar la config a mano (JSON, <code>config.toml</code> de Codex y el workspace).</li>
+<li><b>Por URL (nube)</b>: para IAs que no pueden arrancar un comando en tu compu (Claude.ai, ChatGPT, Manus…). WorkStudio corre <code>workstudio mcp --http</code> en <code>127.0.0.1:8771</code> y lo publica con el túnel que elijas: <b>Tailscale Funnel</b> (recomendado, URL fija y gratis, en el puerto 8443 de Funnel para convivir con brain), <b>ngrok</b> (URL fija con el dominio gratis de tu cuenta), <b>Cloudflare rápido</b> (sin cuenta, la URL cambia) o <b>Cloudflare con nombre</b> (tu dominio). «Solo en esta compu» da una URL <code>http://127.0.0.1</code>. La URL lleva un token secreto; «Probar la URL» la prueba de punta a punta y «Generar otra URL secreta» corta la anterior. Por defecto es de <b>solo lectura</b>: la IA solo ve las herramientas que leen. WorkStudio no instala Tailscale, ngrok ni cloudflared: los busca (también el cloudflared que baja brain).</li>
+</ul>
 </div>
 <div data-l="en">
 <h2>MCP server</h2>
@@ -381,7 +388,14 @@
 <tr><td>Codex</td><td><code>~/.codex/config.toml</code></td></tr>
 <tr><td>Cursor, Gemini, Windsurf</td><td>Their <code>mcp.json</code> or <code>settings.json</code></td></tr>
 </table></div>
-<p>The first time it keeps a <code>.bak-workstudio</code> copy of the file. If you already had brain, Lumina, OpenCue or OpenBlocks on their own, it removes them so nothing shows up twice. Disconnecting removes only what WorkStudio added. The Generated config tab shows the JSON ready to copy.</p>
+<p>The first time it keeps a <code>.bak-workstudio</code> copy of the file. If you already had brain, Lumina, OpenCue or OpenBlocks on their own, it removes them so nothing shows up twice. Disconnecting removes only what WorkStudio added.</p>
+<h3>Use with another AI</h3>
+<p>The <b>Use with another AI</b> tab (formerly “Generated config”) brings everything for sharing the tools together:</p>
+<ul>
+<li><b>What it includes</b>: a switch for the <b>WorkStudio family apps</b> (brain, Lumina, OpenBlocks, OpenCue), with one per app. Off, the <code>workstudio</code> server only carries the servers you added. It applies to connected clients, the URL and the terminals; the chat picks with its pills.</li>
+<li><b>On this computer</b>: connect an app in one click or copy the config by hand (JSON, Codex's <code>config.toml</code> and the workspace).</li>
+<li><b>By URL (cloud)</b>: for AIs that can't start a command on your computer (Claude.ai, ChatGPT, Manus…). WorkStudio runs <code>workstudio mcp --http</code> on <code>127.0.0.1:8771</code> and publishes it with the tunnel you choose: <b>Tailscale Funnel</b> (recommended, fixed and free URL, on Funnel port 8443 so it lives next to brain), <b>ngrok</b> (fixed URL with your account's free domain), <b>Cloudflare quick</b> (no account, the URL changes) or <b>Cloudflare named</b> (your domain). “Only on this computer” gives an <code>http://127.0.0.1</code> URL. The URL carries a secret token; “Test the URL” checks it end to end and “Make a new secret URL” cuts the old one. It is <b>read-only</b> by default: the AI only sees the tools that read. WorkStudio doesn't install Tailscale, ngrok or cloudflared: it finds them (also the cloudflared brain downloads).</li>
+</ul>
 </div>
 </section>
 

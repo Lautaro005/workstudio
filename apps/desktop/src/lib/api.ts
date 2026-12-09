@@ -123,6 +123,8 @@ export type Settings = {
   update_interval_hours: number;
   autostart: string[];
   mcp_apps: Record<string, boolean>;
+  /** The family apps go in the shared workstudio server (MCP → Use with another AI). */
+  mcp_family?: boolean;
   opencue_agent: string;
   terminal_font_size: number;
   terminal_shell: string;

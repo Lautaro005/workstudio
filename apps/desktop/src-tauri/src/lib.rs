@@ -10,6 +10,7 @@ mod paths;
 mod projects;
 mod prompt;
 mod pty;
+mod remote;
 mod settings;
 mod shellenv;
 mod skills;
@@ -328,17 +329,23 @@ async fn mcp_list() -> Vec<mcp::Server> {
 
 #[tauri::command]
 fn mcp_save(server: mcp::Server) -> R<()> {
-    mcp::save_user_server(server).map_err(e)
+    mcp::save_user_server(server).map_err(e)?;
+    remote::refresh();
+    Ok(())
 }
 
 #[tauri::command]
 fn mcp_remove(name: String) -> R<()> {
-    mcp::remove_user_server(&name).map_err(e)
+    mcp::remove_user_server(&name).map_err(e)?;
+    remote::refresh();
+    Ok(())
 }
 
 #[tauri::command]
 fn mcp_toggle(name: String, enabled: bool) -> R<()> {
-    mcp::set_enabled(&name, enabled).map_err(e)
+    mcp::set_enabled(&name, enabled).map_err(e)?;
+    remote::refresh();
+    Ok(())
 }
 
 #[tauri::command]
@@ -411,7 +418,7 @@ async fn mcp_preview() -> R<Preview> {
             codex: std::fs::read_to_string(paths::ws_dir().join("mcp").join("codex.toml"))
                 .unwrap_or_default(),
             workspace: paths::workspace_dir().to_string_lossy().into_owned(),
-            members: mcp::active()
+            members: mcp::shared()
                 .into_iter()
                 .filter(|s| !s.is_http())
                 .map(|s| s.name)
@@ -434,6 +441,51 @@ async fn mcp_hub_tools() -> Vec<serde_json::Value> {
     })
     .await
     .unwrap_or_default()
+}
+
+// ---------- URL access (remote.rs) ----------
+
+#[tauri::command]
+async fn remote_status() -> remote::Status {
+    tauri::async_runtime::spawn_blocking(remote::status)
+        .await
+        .unwrap()
+}
+
+#[tauri::command]
+async fn remote_save(changes: remote::Changes) -> R<()> {
+    tauri::async_runtime::spawn_blocking(move || remote::update(changes))
+        .await
+        .map_err(e)?
+        .map_err(e)
+}
+
+#[tauri::command]
+async fn remote_start() -> R<()> {
+    tauri::async_runtime::spawn_blocking(remote::start)
+        .await
+        .map_err(e)?
+        .map_err(e)
+}
+
+#[tauri::command]
+async fn remote_stop() -> R<()> {
+    tauri::async_runtime::spawn_blocking(remote::stop)
+        .await
+        .map_err(e)?
+        .map_err(e)
+}
+
+#[tauri::command]
+fn remote_regenerate() -> R<()> {
+    remote::regenerate().map_err(e)
+}
+
+#[tauri::command]
+async fn remote_test(url: String) -> remote::TestResult {
+    tauri::async_runtime::spawn_blocking(move || remote::selftest(&url))
+        .await
+        .unwrap()
 }
 
 #[tauri::command]
@@ -815,8 +867,15 @@ fn settings_get() -> settings::Settings {
 
 #[tauri::command]
 fn settings_set(value: settings::Settings) -> R<()> {
+    let old = settings::load();
+    let mcp_changed = old.mcp_family != value.mcp_family
+        || old.mcp_apps != value.mcp_apps
+        || old.opencue_agent != value.opencue_agent;
     settings::save(&value).map_err(e)?;
     let _ = mcp::write_generated();
+    if mcp_changed {
+        remote::refresh();
+    }
     Ok(())
 }
 
@@ -944,7 +1003,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
 
 /// `workstudio mcp …`: runs the MCP hub on stdin/stdout instead of the app.
 pub fn serve_mcp(args: &[String]) {
-    hub::serve_stdio(args)
+    hub::serve(args)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -965,6 +1024,7 @@ pub fn run() {
             build_tray(app)?;
             state::start_watcher(app.handle().clone());
             automations::start(app.handle().clone());
+            remote::boot();
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -1004,6 +1064,12 @@ pub fn run() {
             mcp_launch_info,
             mcp_preview,
             mcp_hub_tools,
+            remote_status,
+            remote_save,
+            remote_start,
+            remote_stop,
+            remote_regenerate,
+            remote_test,
             opencue_agents,
             chat_models,
             chat_list,
@@ -1058,6 +1124,7 @@ pub fn run() {
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 pty::kill_all();
+                remote::shutdown();
             }
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = event {

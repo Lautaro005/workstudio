@@ -43,7 +43,7 @@ command: `workstudio` opens it, `workstudio update` updates it, `workstudio unin
 | **Second brain** | Your OpenBlocks vault as the chat's context folder, after Ben AI's method: the AI reads the `AGENTS` routing map first, saves insights (not raw data), keeps the structure fixed and puts the business first. Three built-in skills set it up, update it and clean it. |
 | **Automations** | Prompts that run on a schedule (daily, chosen weekdays, every N minutes or by hand) as a new chat, with the model, pills, skills, project and folder you pick. Templates for the daily update and the weekly health check. |
 | **Terminals** | Up to six real terminals in a grid. Profiles for Claude Code, Codex, Gemini CLI, Cursor Agent, brain, lumina and opencue. |
-| **One MCP server** | `workstudio mcp` joins the tools of your apps (and the servers you add) under one server, named `<app>__<tool>`. Terminals and the chat get it automatically; connect Claude Code, Claude Desktop, Codex, Cursor, Gemini or Windsurf with one click (with a backup). |
+| **One MCP server** | `workstudio mcp` joins the tools of your apps (and the servers you add) under one server, named `<app>__<tool>`. Terminals and the chat get it automatically; connect Claude Code, Claude Desktop, Codex, Cursor, Gemini or Windsurf with one click (with a backup), or share it by URL with cloud AIs through Tailscale, ngrok or Cloudflare. |
 | **Notifications** | brain vault changes, Lumina meetings, apps that start or stop, new versions — in the app and as system notifications. |
 | **Updates** | Checks GitHub releases and npm every few hours; updates each app and CLI from a terminal and reads the installed version again when the command ends; WorkStudio updates itself (signed bundles). |
 | **Models** | Settings → Models: choose which models of each provider show in the chat picker and add your own by ID. |
@@ -62,6 +62,12 @@ agent terminals start in:
 - **Codex** → `codex -c mcp_servers.workstudio.command=… -c mcp_servers.workstudio.args=[…]` (your `config.toml` is untouched)
 - **Gemini CLI** → `.gemini/settings.json` in the workspace
 - **Cursor Agent** → `.cursor/mcp.json` in the workspace; VS Code → `.vscode/mcp.json`
+
+**MCP → Use with another AI** chooses whether the family apps (brain, Lumina, OpenBlocks, OpenCue) go in it, and how
+another AI reaches it: on this computer (one-click clients or the config to copy) or **by URL** for cloud AIs
+(Claude.ai, ChatGPT, Manus…). By URL, WorkStudio runs `workstudio mcp --http` on `127.0.0.1:8771` and publishes it with
+Tailscale Funnel (recommended, fixed URL), ngrok or Cloudflare (quick or named), with a secret token in the URL and
+read-only tools by default.
 
 HTTP servers you add are passed next to it, as they are. The servers it carries:
 

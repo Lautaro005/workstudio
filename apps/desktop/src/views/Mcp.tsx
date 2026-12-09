@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { CircleAlert, Download, Link2, Loader2, Plug, Plus, Server, Trash2, Unlink, FileCode2, ListTree } from "../components/icons";
+import { CircleAlert, Download, Link2, Loader2, Plug, Plus, Server, Trash2, Unlink, ListTree, Sparkles } from "../components/icons";
 import { call, type McpClient, type McpServer } from "../lib/api";
+import { UseWithOtherAI } from "./McpOther";
 import { useStore } from "../lib/store";
 import { useT } from "../lib/i18n";
-import { CopyLine, Glyph, Logo, Modal, Switch } from "../components/ui";
+import { Glyph, Logo, Modal, Switch } from "../components/ui";
 
 type Agent = { id: string; name: string };
 const HUB = "workstudio";
@@ -115,16 +116,13 @@ function AddServer({ open, onClose, onSaved, initial }: { open: boolean; onClose
   );
 }
 
-type Preview = { claude: string; codex: string; workspace: string; members: string[] };
-
 export function Mcp() {
   const { apps, toast, settings, saveSettings, refreshLaunch } = useStore();
   const t = useT();
-  const [tab, setTab] = useState<"servers" | "clients" | "config">("servers");
+  const [tab, setTab] = useState<"servers" | "clients" | "other">("servers");
   const [servers, setServers] = useState<McpServer[]>([]);
   const [clients, setClients] = useState<McpClient[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
-  const [preview, setPreview] = useState<Preview | null>(null);
   const [tools, setTools] = useState<{ name: string; description: string }[] | null>(null);
   const [loadingTools, setLoadingTools] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -141,9 +139,6 @@ export function Mcp() {
     load();
     call<Agent[]>("opencue_agents").then(setAgents).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (tab === "config") call<Preview>("mcp_preview").then(setPreview);
-  }, [tab, servers]);
 
   const toggle = async (s: McpServer, v: boolean) => {
     await call("mcp_toggle", { name: s.name, enabled: v });
@@ -258,8 +253,8 @@ export function Mcp() {
         <button className={tab === "clients" ? "on" : ""} onClick={() => setTab("clients")}>
           <Link2 size={15} /> {t("Clientes")}
         </button>
-        <button className={tab === "config" ? "on" : ""} onClick={() => setTab("config")}>
-          <FileCode2 size={15} /> {t("Config generada")}
+        <button className={tab === "other" ? "on" : ""} onClick={() => setTab("other")}>
+          <Sparkles size={15} /> {t("Usar con otra IA")}
         </button>
       </div>
 
@@ -382,29 +377,7 @@ export function Mcp() {
         </>
       )}
 
-      {tab === "config" && preview && (
-        <div className="col" style={{ gap: 16 }}>
-          <section className="card card-pad col" style={{ gap: 10 }}>
-            <b>{t("Un solo servidor")}</b>
-            <p className="small muted">
-              {t("Incluye: {list}. Cada vez que un agente lo arranca, WorkStudio levanta esos servidores y le pasa sus herramientas juntas.", { list: preview.members.join(", ") || "—" })}
-            </p>
-          </section>
-          <section className="card card-pad col" style={{ gap: 10 }}>
-            <b>Claude Code · Cursor · Claude Desktop</b>
-            <pre className="code">{preview.claude}</pre>
-          </section>
-          <section className="card card-pad col" style={{ gap: 10 }}>
-            <b>{t("Codex (config.toml)")}</b>
-            <pre className="code">{preview.codex}</pre>
-          </section>
-          <section className="card card-pad col" style={{ gap: 10 }}>
-            <b>{t("Workspace de las terminales")}</b>
-            <p className="small muted">{t("Ahí viven .mcp.json (Claude Code), .cursor/mcp.json, .gemini/settings.json, .vscode/mcp.json y un AGENTS.md que explica las herramientas.")}</p>
-            <CopyLine text={preview.workspace} />
-          </section>
-        </div>
-      )}
+      {tab === "other" && <UseWithOtherAI servers={servers} onChanged={load} onClients={() => setTab("clients")} />}
 
       <AddServer open={adding} onClose={() => setAdding(false)} onSaved={load} initial={editing} />
     </div>

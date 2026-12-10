@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.1.8 — 2026-12-10
+
+- **Chat input like OpenBlocks', cleaner.** One row under the text: **+** (files and photos, working folder, skills,
+  OpenCue agents and the **tool switches** for brain, Lumina, OpenBlocks and Web, each with a line on what it does),
+  the tools that are on as small logos (click one to turn it off), and on the right the context ring, the model, the
+  microphone and Send. The hint line under the box only shows what matters (the working folder or the @agent).
+- **Lumina and OpenBlocks no longer share a logo**: the tools show each app's own icon.
+- **Autocompact for local models** (Ollama and llama.cpp), like OpenBlocks 0.1.7. WorkStudio reads the model's real
+  window (Ollama's `/api/show`, asked for with `num_ctx` up to 16k; llama.cpp's `/props`). When the conversation
+  outgrows it, the same model summarizes the oldest messages, the summary rides in the system prompt and the answer
+  shows a short notice. A ring next to the model shows how full the context is. A message that can't fit even alone
+  isn't sent: the chat explains how big it is and what to do. Claude Code, Codex and Gemini keep their own handling.
+- **Artifacts, rebuilt for local models.**
+  - New kinds: **Mermaid** diagrams and **CSV** tables (with a table view), besides documents, pages, code and SVG.
+  - **Download as PDF** (it opens in the browser with the print dialog: "Save as PDF") and, for documents and
+    diagrams, as a web page.
+  - **Artifacts** button in the chat header with the list of that chat's artifacts, and **Chat → Artifacts**, a library
+    of every artifact of every chat, filtered by kind (documents, pages, code, images and diagrams, tables) and
+    searchable. Opening one goes to its chat with the artifact open.
+  - **Problems found** above a page: runtime errors reported from the sandboxed frame, buttons calling functions the
+    script never defines, ids the script looks for that don't exist, `data-*` attributes no script reads (the menu that
+    does nothing), blocked scripts, `fetch` calls and filler text ("Aquí irán…"). **Ask to fix it** sends them to the
+    model.
+  - **Edits by patch**: the model can change an artifact with SEARCH/REPLACE blocks (`mode="patch"`) instead of
+    rewriting it, so a small model fixes the broken line without breaking the rest. Blocks that don't match are
+    reported.
+  - **Harness**: the current version of each artifact goes in the system prompt once (the history only marks where it
+    was made), so it survives autocompact and the model edits the real text. The artifact rules were rewritten: plan
+    first, real content and never placeholders, one data structure for the content, every button and mode wired,
+    script at the end of the body, a sandbox checklist, and how to fix a reported error. Pages get an in-memory
+    `localStorage` in the preview.
+- **New project window, redone**: the name and description as the title, instructions, and one compact list for the
+  working folder (read or edit), the model, the tools (with their logos) and the always-on skills (picked only when you
+  open them).
+- **Project page fits small windows**: below ~900 px of width the side cards go under the chats in a grid, and the
+  input no longer wraps onto two rows.
+- **Fix: Settings → Models scrolled sideways.** Long commands (the `llama-server` line) pushed the settings column
+  wider than the window; the column now shrinks and the cards wrap.
+- Research for the artifacts harness: aider's edit formats (SEARCH/REPLACE), LibreChat's and Open WebUI's artifacts
+  (sandboxed frames, fixed types, explicit library lists) and on-device artifact viewers.
+
 ## 0.1.7 — 2026-12-09
 
 - **MCP → Use with another AI** (it was "Generated config"). One place to share WorkStudio's tools with other AIs:

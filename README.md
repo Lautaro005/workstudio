@@ -39,7 +39,7 @@ command: `workstudio` opens it, `workstudio update` updates it, `workstudio unin
 |---|---|
 | **Workspace** | Home with every app's status and version; sidebar with live status; Google-style app launcher; ⌘K palette. Spanish and English. |
 | **Apps inside** | Each app opens on its details; brain's dashboard and Lumina can also be used inside WorkStudio (with the preferences of their own window), or open there directly if you check it. OpenCue opens in its own window. |
-| **Chat** | Like Claude's: talk to Claude Code, Codex, Gemini, any Ollama or llama.cpp model or an OpenCue agent (@name). Projects with instructions, knowledge files and a working folder; attach files and photos; skills from every tool under titles, searched with `/`; artifacts in a side panel; pills for brain, Lumina, OpenBlocks and web search. Conversations stay in `~/.workstudio/chats`. |
+| **Chat** | Like Claude's: talk to Claude Code, Codex, Gemini, any Ollama or llama.cpp model or an OpenCue agent (@name). Projects with instructions, knowledge files and a working folder; attach files and photos; skills from every tool under titles, searched with `/`; artifacts in a side panel and in Chat → Artifacts; autocompact for local models; brain, Lumina, OpenBlocks and web search from the + menu. Conversations stay in `~/.workstudio/chats`. |
 | **Second brain** | Your OpenBlocks vault as the chat's context folder, after Ben AI's method: the AI reads the `AGENTS` routing map first, saves insights (not raw data), keeps the structure fixed and puts the business first. Three built-in skills set it up, update it and clean it. |
 | **Automations** | Prompts that run on a schedule (daily, chosen weekdays, every N minutes or by hand) as a new chat, with the model, pills, skills, project and folder you pick. Templates for the daily update and the weekly health check. |
 | **Terminals** | Up to six real terminals in a grid. Profiles for Claude Code, Codex, Gemini CLI, Cursor Agent, brain, lumina and opencue. |
@@ -120,8 +120,16 @@ HTTP servers you add are passed next to it, as they are. The servers it carries:
   structure alone and flag anything that conflicts with the business goals. The method comes from Ben AI's
   "18 tips for an AI second brain".
 - **Tools used** show as one plain line ("Used 2 tools") that expands, without a box or background.
-- **Artifacts**: `<artifact id type title>` blocks open in a side panel (preview, code, versions, save). HTML runs in a
-  sandboxed frame served by WorkStudio's `wsart:` protocol.
+- **Artifacts**: `<artifact id type title>` blocks (markdown, html, code, svg, mermaid, csv) open in a side panel
+  (preview, code, versions, copy, download, PDF through the print dialog); **Chat → Artifacts** lists every artifact of
+  every chat. HTML runs in a sandboxed frame served by WorkStudio's `wsart:` protocol, with a probe that reports runtime
+  errors; the panel also checks the page statically (handlers calling undefined functions, missing ids, unwired
+  `data-*` attributes, filler text) and **Ask to fix it** sends the problems back. Edits can be SEARCH/REPLACE patches
+  (`mode="patch"`, `src-tauri/src/artifacts.rs` and `lib/artifacts.ts`), and the current version of each artifact goes
+  in the prompt while the history only marks where it was made.
+- **Autocompact** (`src-tauri/src/context.rs`, `chat::fit_local`): Ollama and llama.cpp models run with their real
+  window (Ollama's `num_ctx`, up to 16k; llama.cpp's `/props`); when the conversation doesn't fit, the same model
+  summarizes the oldest messages (`Chat.summary`, `summary_upto`), the user gets a notice and the composer a context ring.
 - **System prompt**: built in `src-tauri/src/prompt.rs` from ordered sections (identity, answering rules, artifacts,
   only the tools that are on, agents, your personal instructions, project, skills, folder, files, and the runtime
   context last so the prefix can be cached).

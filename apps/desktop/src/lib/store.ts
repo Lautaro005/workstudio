@@ -22,7 +22,7 @@ export type Toast = { id: number; kind: "info" | "success" | "error"; text: stri
 
 /** A chat answer while it streams in. */
 export type LiveTool = { name: string; detail?: string; done: boolean; ok?: boolean };
-export type Live = { text: string; thinking: string; tools: LiveTool[]; running: boolean; error?: boolean };
+export type Live = { text: string; thinking: string; tools: LiveTool[]; running: boolean; error?: boolean; notice?: string; usage?: { used: number; window: number } };
 
 export const MAX_PANES = 6;
 
@@ -187,6 +187,14 @@ export const useStore = create<State>((set, get) => ({
         } else if (ev.kind === "tool_done") {
           const { i, ok } = j();
           next = { ...cur, tools: cur.tools.map((t, k) => (k === i ? { ...t, done: true, ok } : t)) };
+        } else if (ev.kind === "notice") next = { ...cur, notice: ev.text };
+        else if (ev.kind === "usage") {
+          try {
+            const u = JSON.parse(ev.text) as { used: number; window: number };
+            next = { ...cur, usage: u };
+          } catch {
+            /* ignore */
+          }
         }
         if (ev.kind === "done" || ev.kind === "error") {
           const live = { ...s.chatLive };

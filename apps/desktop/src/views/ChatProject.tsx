@@ -2,7 +2,7 @@
 // working folder and skills; a modal to set them up; and the skills manager.
 import { useEffect, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { ArrowLeft, BookOpen, Folder, FolderOpen, Lock, Paperclip, Pencil, Plus, Settings as Gear, Trash2, Zap, Chats } from "../components/icons";
+import { ArrowLeft, BookOpen, Bot, Folder, FolderOpen, Lock, Paperclip, Pencil, Plus, Settings as Gear, Trash2, Wrench, Zap, Chats } from "../components/icons";
 import { GroupedSkills, SearchInput, useSkillSearch } from "../components/skills";
 import { call, inTauri, type ChatModel, type ChatSummary, type Project, type Skill } from "../lib/api";
 import { useT } from "../lib/i18n";
@@ -10,7 +10,7 @@ import { useStore } from "../lib/store";
 import { Modal, timeAgo } from "../components/ui";
 import { reveal } from "../lib/open";
 import { fmtSize, FileGlyph } from "../components/chat/Message";
-import { ModelPicker, PILLS } from "../components/chat/Composer";
+import { ModelPicker, PillIcon, PILLS } from "../components/chat/Composer";
 
 export const newProject = (): Project => ({ id: "", name: "", description: "", instructions: "", folder: "", mode: "read", model: "", tools: ["brain"], skills: [], files: [], created: 0, updated: 0 });
 
@@ -36,56 +36,60 @@ export function ProjectModal({ open, project, onClose, onSaved, models, skills }
       toast(String(e), "error");
     }
   };
+  const [skillsOpen, setSkillsOpen] = useState(false);
+  useEffect(() => {
+    if (open) setSkillsOpen(false);
+  }, [open]);
+  const skillName = (path: string) => skills.find((x) => x.path === path)?.name ?? path.split(/[\\/]/).slice(-2, -1)[0];
   return (
-    <Modal open={open} onClose={onClose} wide className="project-modal">
-      <div className="modal-head">
-        <h2>{p.id ? t("Configurar proyecto") : t("Nuevo proyecto")}</h2>
-        <p className="muted small">{t("Los chats del proyecto comparten sus instrucciones, archivos, carpeta y skills.")}</p>
+    <Modal open={open} onClose={onClose} className="project-modal">
+      <div className="pm-head">
+        <span className="pm-kicker">{p.id ? t("Configurar proyecto") : t("Nuevo proyecto")}</span>
+        <input className="pm-name" value={p.name} onChange={(e) => set({ name: e.target.value })} placeholder={t("Nombre del proyecto")} aria-label={t("Nombre")} autoFocus onKeyDown={(e) => e.key === "Enter" && p.name.trim() && save()} />
+        <input className="pm-desc" value={p.description} onChange={(e) => set({ description: e.target.value })} placeholder={t("¿De qué se trata? (opcional)")} aria-label={t("Descripción")} />
       </div>
-      <div className="modal-body col" style={{ gap: 16 }}>
-        <div className="field">
-          <label>{t("Nombre")}</label>
-          <input className="input" value={p.name} onChange={(e) => set({ name: e.target.value })} placeholder={t("Ej.: Tesis, Lanzamiento, Cliente X")} autoFocus />
+      <div className="modal-body pm-body">
+        <div className="pm-block">
+          <label className="pm-label" htmlFor="pm-instr">
+            {t("Instrucciones")}
+            <span className="tiny muted">{t("Las lee cada chat del proyecto")}</span>
+          </label>
+          <textarea id="pm-instr" rows={4} value={p.instructions} onChange={(e) => set({ instructions: e.target.value })} placeholder={t("Cómo querés que responda en este proyecto: tono, formato, contexto, qué evitar…")} />
         </div>
-        <div className="field">
-          <label>{t("Descripción")}</label>
-          <input className="input" value={p.description} onChange={(e) => set({ description: e.target.value })} placeholder={t("¿De qué se trata? (opcional)")} />
-        </div>
-        <div className="field">
-          <label>{t("Instrucciones")}</label>
-          <textarea rows={6} value={p.instructions} onChange={(e) => set({ instructions: e.target.value })} placeholder={t("Cómo querés que responda en este proyecto: tono, formato, contexto, qué evitar…")} />
-        </div>
-        <div className="grid-2">
-          <div className="field">
-            <label>{t("Carpeta de trabajo")}</label>
-            <div className="row" style={{ gap: 8 }}>
-              <button className="btn sm" onClick={pickFolder}>
-                <Folder /> {p.folder ? t("Cambiar") : t("Elegir carpeta")}
-              </button>
-              {p.folder && (
-                <>
-                  <span className="mono small ellipsis" title={p.folder}>
-                    {p.folder}
-                  </span>
-                  <button className="icon-btn sm" onClick={() => set({ folder: "" })} aria-label={t("Quitar")}>
-                    ×
-                  </button>
-                </>
-              )}
+        <div className="pm-rows">
+          <div className="pm-row">
+            <Folder className="pm-ic" />
+            <div className="pm-row-txt">
+              <b>{t("Carpeta de trabajo")}</b>
+              <span className="tiny muted ellipsis" title={p.folder}>
+                {p.folder || t("Opcional: el modelo puede leerla (o editarla)")}
+              </span>
             </div>
             {p.folder && (
-              <div className="seg sm" style={{ marginTop: 8, alignSelf: "flex-start" }}>
-                <button className={p.mode !== "edit" ? "on" : ""} onClick={() => set({ mode: "read" })}>
-                  <Lock /> {t("Solo lectura")}
+              <div className="seg sm">
+                <button className={p.mode !== "edit" ? "on" : ""} onClick={() => set({ mode: "read" })} title={t("Solo lectura")}>
+                  <Lock /> {t("Lee")}
                 </button>
-                <button className={p.mode === "edit" ? "on" : ""} onClick={() => set({ mode: "edit" })}>
-                  <Pencil /> {t("Puede editar")}
+                <button className={p.mode === "edit" ? "on" : ""} onClick={() => set({ mode: "edit" })} title={t("Puede editar")}>
+                  <Pencil /> {t("Edita")}
                 </button>
               </div>
             )}
+            <button className="btn sm" onClick={pickFolder}>
+              {p.folder ? t("Cambiar") : t("Elegir")}
+            </button>
+            {p.folder && (
+              <button className="icon-btn sm" onClick={() => set({ folder: "" })} aria-label={t("Quitar")}>
+                ×
+              </button>
+            )}
           </div>
-          <div className="field">
-            <label>{t("Modelo predeterminado")}</label>
+          <div className="pm-row">
+            <Bot className="pm-ic" />
+            <div className="pm-row-txt">
+              <b>{t("Modelo")}</b>
+              {!p.model && <span className="tiny muted">{t("Sin elegir: usa el último del chat")}</span>}
+            </div>
             <div className="model-field">
               <ModelPicker models={models} value={p.model} onChange={(id) => set({ model: id })} loading={false} up={false} />
               {p.model && (
@@ -94,30 +98,36 @@ export function ProjectModal({ open, project, onClose, onSaved, models, skills }
                 </button>
               )}
             </div>
-            {!p.model && <span className="tiny muted">{t("Sin elegir: usa el último modelo del chat.")}</span>}
           </div>
-        </div>
-        <div className="field">
-          <label>{t("Herramientas")}</label>
-          <div className="row wrap" style={{ gap: 8 }}>
-            {PILLS.map((x) => {
-              const on = p.tools.includes(x.id);
-              const I = x.icon;
-              return (
-                <button key={x.id} className={`pill ${x.tone} ${on ? "on" : ""}`} onClick={() => set({ tools: on ? p.tools.filter((y) => y !== x.id) : [...p.tools, x.id] })} aria-pressed={on}>
-                  <I /> {x.label}
-                </button>
-              );
-            })}
+          <div className="pm-row">
+            <Wrench className="pm-ic" />
+            <div className="pm-row-txt">
+              <b>{t("Herramientas")}</b>
+            </div>
+            <div className="pm-tools" role="group" aria-label={t("Herramientas")}>
+              {PILLS.map((x) => {
+                const on = p.tools.includes(x.id);
+                return (
+                  <button key={x.id} className={`pm-tool ${on ? "on" : ""}`} onClick={() => set({ tools: on ? p.tools.filter((y) => y !== x.id) : [...p.tools, x.id] })} aria-pressed={on} title={t(x.hint)}>
+                    <PillIcon p={x} size={14} /> {x.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-        <div className="field">
-          <label>{t("Skills siempre activas")}</label>
-          {skills.length === 0 ? (
-            <span className="small muted">{t("Todavía no hay skills.")}</span>
-          ) : (
-            <div className="skill-box">
-              <SearchInput value={sk.query} onChange={sk.setQuery} />
+          <div className={`pm-row ${skillsOpen ? "open" : ""}`}>
+            <Zap className="pm-ic" />
+            <div className="pm-row-txt">
+              <b>{t("Skills siempre activas")}</b>
+              <span className="tiny muted ellipsis">{p.skills.length ? p.skills.map(skillName).join(", ") : t("Ninguna")}</span>
+            </div>
+            <button className="btn sm" onClick={() => setSkillsOpen(!skillsOpen)} disabled={!skills.length} title={!skills.length ? t("Todavía no hay skills.") : undefined}>
+              {skillsOpen ? t("Listo") : t("Elegir")}
+            </button>
+          </div>
+          {skillsOpen && (
+            <div className="skill-box pm-skills">
+              <SearchInput value={sk.query} onChange={sk.setQuery} autoFocus />
               <div className="skill-checks">
                 <GroupedSkills
                   items={sk.shown}
@@ -136,6 +146,7 @@ export function ProjectModal({ open, project, onClose, onSaved, models, skills }
         </div>
       </div>
       <div className="modal-foot">
+        <span className="tiny muted pm-foot-hint">{t("Los chats del proyecto comparten todo esto.")}</span>
         <button className="btn ghost" onClick={onClose}>
           {t("Cancelar")}
         </button>
@@ -419,10 +430,9 @@ export function ProjectPage({
               {project.tools.map((x) => {
                 const p = PILLS.find((y) => y.id === x);
                 if (!p) return null;
-                const I = p.icon;
                 return (
-                  <span key={x} className={`tag-chip ${p.tone}`}>
-                    <I /> {p.label}
+                  <span key={x} className="tag-chip ink tool-chip">
+                    <PillIcon p={p} size={13} /> {p.label}
                   </span>
                 );
               })}

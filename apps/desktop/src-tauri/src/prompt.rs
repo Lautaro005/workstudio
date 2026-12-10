@@ -39,6 +39,12 @@ pub struct Ctx<'a> {
     /// OpenCue agents the user can @mention.
     pub agents: &'a [String],
     pub client: &'a Client,
+    /// Summary of the earlier part of the conversation (autocompact), "" = none.
+    pub summary: &'a str,
+    /// The current version of each artifact of the conversation.
+    pub artifacts: &'a [crate::artifacts::Current],
+    /// How many tokens the artifacts may take in the prompt.
+    pub artifact_budget: usize,
 }
 
 /// One section of the prompt. Sections render in ascending order; empty ones disappear.
@@ -178,20 +184,97 @@ fn skills_section(c: &Ctx) -> String {
 
 const ARTIFACTS: &str = "# Artifacts
 
-The WorkStudio chat shows artifacts in a panel next to the conversation, where the user can preview, copy and save them. Use an artifact for substantial, self-contained content the user is likely to keep, reuse or edit:
-- documents, reports, letters, plans or guides longer than ~20 lines (type \"markdown\");
-- complete programs, scripts or files longer than ~20 lines (type \"code\", with language=\"…\");
-- web pages, interactive tools, games, dashboards and visualisations (type \"html\": one self-contained file with inline CSS and JavaScript; it may load libraries from https://cdnjs.cloudflare.com or https://cdn.jsdelivr.net);
-- vector images, diagrams and icons (type \"svg\").
+The WorkStudio chat keeps artifacts in a panel next to the conversation and in Chat → Artifacts, where the user previews, copies, downloads (also as PDF) and reopens them later. Make an artifact for substantial, self-contained content the user will keep, reuse, print or edit:
+- documents: notes, summaries, study guides, reports, letters, plans, contracts, articles (type \"markdown\"; it can be downloaded as PDF);
+- programs, scripts, config files (type \"code\", with language=\"python\" etc.);
+- web pages, interactive tools, quizzes, flashcards, games, dashboards, visualisations, slides (type \"html\");
+- vector images, diagrams, logos, icons (type \"svg\"); diagrams as text (type \"mermaid\");
+- tables of data (type \"csv\").
 
-Do NOT use an artifact for short answers, snippets under ~20 lines, explanations, or content that only makes sense inside the conversation. One artifact per answer unless the user asks for more.
+Don't use an artifact for short answers, snippets under ~20 lines, explanations or anything that only makes sense inside the conversation. One artifact per answer unless the user asks for more.
 
-Format — write it directly in your answer, with no code fences around it:
-<artifact id=\"short-kebab-id\" type=\"markdown|code|html|svg\" title=\"Short title\" language=\"python\">
+## Format
+Write it directly in your answer, with no code fences around it:
+<artifact id=\"short-kebab-id\" type=\"markdown|code|html|svg|mermaid|csv\" title=\"Short title\" language=\"python\">
 …the complete content…
 </artifact>
+Before it, at most one sentence on what you are making; after it, at most two sentences (what it has, how to use it). Don't repeat its content in the message.
 
-To change an artifact you made earlier, write it again in full with the same id (it becomes a new version). Always write the complete content: never use placeholders like \"// rest of the code unchanged\". Before and after the artifact, add at most a sentence or two of context; don't repeat its content in the message.";
+## How to make one that works
+1. Plan before writing: decide the sections (or the screens and what each button does) and the data. When the content comes from the user's files, notes or tools, read them first and put the real content in: never placeholders such as \"Aquí irán…\", \"Lorem ipsum\", \"TODO\", \"(ejemplo)\" or \"etc.\". If there is too much, cover fewer topics completely rather than many topics with empty shells.
+2. Documents: clear headings, short paragraphs, lists and tables; they read well printed.
+3. HTML — one self-contained file, inline CSS and JavaScript:
+   - Put the content in one data structure at the top of the script (e.g. `const DATA = {topics: [...], cards: [...], questions: [...]}`) and build the page from it; that keeps every mode consistent.
+   - Wire every interactive element in the script with `addEventListener` (or `onclick` calling a function that the script defines). If you give elements a `data-*` attribute or a class to act on them, the script must use it. Every id the script looks up must exist in the markup.
+   - Put the `<script>` at the end of `<body>` (the DOM is ready then) and initialise once.
+   - Implement every mode, screen and button you show: if there is a menu with four options, all four must work with real content. A quiz checks answers and shows the score; flashcards flip and move; a map or outline shows the actual structure.
+   - It runs in a sandbox: no network calls (fetch/XHR), no forms posted anywhere, no `alert`/`prompt` (use the page itself). `localStorage` works only for the open session. Libraries only from https://cdnjs.cloudflare.com, https://cdn.jsdelivr.net or https://unpkg.com; prefer plain JavaScript.
+   - Mentally run it before finishing: load → click each button → each screen → back. Fix what would fail.
+   - Keep it focused (usually under ~400 lines); a smaller page that works beats a big one that doesn't.
+4. Code: complete and runnable, with imports; no \"rest unchanged\" comments.
+
+## Changing an artifact
+The current version of each artifact of this conversation is in the section \"Artifacts in this conversation\" below (the history only marks where they were made). To change one, use the same id:
+- Small, targeted changes (fixing an error, changing some lines): write only the changes as SEARCH/REPLACE blocks with mode=\"patch\". SEARCH must copy the current lines exactly (a few lines, enough to be unique); REPLACE has the new lines. Several blocks are fine.
+<artifact id=\"same-id\" mode=\"patch\">
+<<<<<<< SEARCH
+exact current lines
+=======
+new lines
+>>>>>>> REPLACE
+</artifact>
+- Bigger changes, or when a patch would touch most of it: write it again in full with the same id (it becomes a new version), never with placeholders like \"// rest of the code unchanged\".
+When the user reports an error or that something doesn't work: find the cause in the current version (quote the line to yourself), fix that cause and check the same mistake isn't repeated elsewhere; don't just restate the problem or rewrite unrelated parts. The panel lists problems it detects (script errors, buttons wired to nothing, ids that don't exist); when the user passes them on, fix every one.";
+
+/// The current version of each artifact, so the model can edit them (with patches) even after
+/// the conversation was compacted. The newest go whole up to `budget` tokens; the rest by name.
+fn artifacts_section(c: &Ctx) -> String {
+    if c.artifacts.is_empty() {
+        return String::new();
+    }
+    let mut s = String::from(
+        "# Artifacts in this conversation\nCurrent versions (newest last). Edit them by id.\n",
+    );
+    let mut left = c.artifact_budget.saturating_mul(7) / 2;
+    let mut whole: Vec<&crate::artifacts::Current> = Vec::new();
+    // The most recently made ones are the likeliest to be edited.
+    for a in c.artifacts.iter().rev() {
+        if a.content.len() <= left {
+            left -= a.content.len();
+            whole.push(a);
+        }
+    }
+    for a in c.artifacts {
+        let lang = if a.language.is_empty() {
+            String::new()
+        } else {
+            format!(" language=\"{}\"", a.language)
+        };
+        if whole.iter().any(|w| w.id == a.id) {
+            s.push_str(&format!(
+                "\n<artifact id=\"{}\" type=\"{}\" title=\"{}\"{} version=\"{}\">\n{}\n</artifact>\n",
+                a.id, a.kind, a.title, lang, a.versions, a.content
+            ));
+        } else {
+            s.push_str(&format!(
+                "\n- \"{}\" (id {}, {}, v{}): too long to include; rewrite it whole if it must change.\n",
+                a.title, a.id, a.kind, a.versions
+            ));
+        }
+    }
+    s
+}
+
+/// The summary of the part of the conversation that no longer fits (autocompact).
+fn summary_section(c: &Ctx) -> String {
+    if c.summary.trim().is_empty() {
+        return String::new();
+    }
+    format!(
+        "# Earlier in this conversation (summary)\nThe first part of this conversation was condensed to fit what you can read. Treat it as what was said before:\n{}",
+        c.summary.trim()
+    )
+}
 
 fn agents_section(c: &Ctx) -> String {
     if c.agents.is_empty() {
@@ -352,6 +435,14 @@ pub fn build(c: &Ctx) -> String {
             text: attachments_section(c),
         },
         Section {
+            order: 9_000,
+            text: summary_section(c),
+        },
+        Section {
+            order: 9_500,
+            text: artifacts_section(c),
+        },
+        Section {
             order: 10_000,
             text: runtime_section(c),
         },
@@ -387,7 +478,30 @@ mod tests {
             knowledge: &[],
             agents: &[],
             client,
+            summary: "",
+            artifacts: &[],
+            artifact_budget: 1000,
         }
+    }
+
+    #[test]
+    fn artifacts_and_summary_ride_along() {
+        let client = Client::default();
+        let none: Vec<String> = vec![];
+        let arts = crate::artifacts::current([
+            "<artifact id=\"repaso\" type=\"html\" title=\"Repaso\">\n<p>hola</p>\n</artifact>",
+        ]);
+        let mut c = ctx(&none, &client);
+        c.artifacts = &arts;
+        c.summary = "- El usuario estudia Obligaciones.";
+        let p = build(&c);
+        assert!(p.contains("# Artifacts in this conversation"));
+        assert!(p.contains("<p>hola</p>"));
+        assert!(p.contains("Earlier in this conversation"));
+        assert!(p.contains("mode=\"patch\""));
+        // Too big for the budget: only named.
+        c.artifact_budget = 1;
+        assert!(!build(&c).contains("<p>hola</p>"));
     }
 
     #[test]

@@ -53,6 +53,8 @@ pub struct Msg {
     pub agent: String,
     /// Skills that were on for this message (names).
     pub skills: Vec<String>,
+    /// A note for the user about this answer (the conversation was compacted).
+    pub notice: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -72,6 +74,13 @@ pub struct Chat {
     pub mode: String,
     /// SKILL.md paths switched on in this chat.
     pub skills: Vec<String>,
+    /// Summary of `messages[..summary_upto]`, sent instead of them once the conversation outgrew
+    /// a local model's context (autocompact).
+    pub summary: String,
+    pub summary_upto: usize,
+    /// How full the context was on the last answer, in tokens (0 = unknown).
+    pub ctx_used: usize,
+    pub ctx_window: usize,
 }
 
 #[derive(Serialize, Clone)]
@@ -97,7 +106,7 @@ pub struct Model {
 #[derive(Serialize, Clone)]
 struct Event {
     chat: String,
-    /// "delta" | "thinking" | "tool" | "tool_detail" | "tool_done" | "done" | "error"
+    /// "delta" | "thinking" | "tool" | "tool_detail" | "tool_done" | "notice" | "usage" | "done" | "error"
     kind: String,
     text: String,
 }
@@ -665,6 +674,7 @@ struct Run {
     tools: Vec<ToolUse>,
     /// Provider ids of the tools, in the same order, to match results to them.
     tool_ids: Vec<String>,
+    notice: String,
 }
 
 fn clean_tool(name: &str) -> String {
@@ -738,6 +748,10 @@ impl Run {
             self.emit("tool_done", &json!({"i": i, "ok": ok}).to_string());
         }
     }
+    fn notice(&mut self, t: &str) {
+        self.notice = t.to_string();
+        self.emit("notice", t);
+    }
     fn set_pid(&self, pid: Option<u32>) {
         if let Some(e) = running().lock().unwrap().get_mut(&self.chat) {
             e.1 = pid;
@@ -787,20 +801,28 @@ struct Job {
     system: String,
     /// The conversation as one prompt (for runners that take a single message).
     prompt: String,
-    /// The chat before the new message, and the new message (for Ollama).
-    prior: Chat,
+    /// The new message (for Ollama and llama.cpp).
     latest: Msg,
     folder: String,
     mode: String,
     /// Folders the model may read (working folder, attachments, skills).
     roots: Vec<String>,
+    /// For local models: the conversation that fits in their context (role, text), without the
+    /// new message, and the context to ask for.
+    history: Vec<(String, String)>,
+    num_ctx: usize,
 }
 
 /// The whole conversation as one prompt, for the runners that take a single message.
 fn transcript(c: &Chat, latest: &Msg) -> String {
     let en = crate::settings::english();
     let mut hist = String::new();
-    for m in &c.messages {
+    let from = if c.summary.trim().is_empty() {
+        0
+    } else {
+        c.summary_upto.min(c.messages.len())
+    };
+    for m in &c.messages[from..] {
         if m.error || (m.text.trim().is_empty() && m.files.is_empty()) {
             continue;
         }
@@ -820,7 +842,7 @@ fn transcript(c: &Chat, latest: &Msg) -> String {
         let body = if m.role == "user" {
             user_content(m)
         } else {
-            m.text.trim().to_string()
+            crate::artifacts::stub(m.text.trim())
         };
         hist.push_str(&format!("{who}: {body}\n\n"));
     }
@@ -1394,16 +1416,8 @@ fn run_ollama(run: &mut Run, job: &Job) -> anyhow::Result<()> {
         Some(cached_hub(&job.tools))
     };
     let mut messages = vec![json!({"role": "system", "content": job.system})];
-    for m in &job.prior.messages {
-        if m.error || (m.text.trim().is_empty() && m.files.is_empty()) {
-            continue;
-        }
-        let content = if m.role == "user" {
-            user_content(m)
-        } else {
-            m.text.clone()
-        };
-        messages.push(json!({"role": if m.role == "user" { "user" } else { "assistant" }, "content": content}));
+    for (role, content) in &job.history {
+        messages.push(json!({"role": role, "content": content}));
     }
     let images: Vec<String> = job
         .latest
@@ -1418,27 +1432,13 @@ fn run_ollama(run: &mut Run, job: &Job) -> anyhow::Result<()> {
         last["images"] = json!(images);
     }
     messages.push(last);
-    let mut tool_defs: Vec<Value> = hub
-        .as_ref()
-        .map(|h| {
-            h.tools
-                .iter()
-                .map(|t| {
-                    json!({"type": "function", "function": {
-                        "name": t["name"],
-                        "description": t["description"],
-                        "parameters": t.get("inputSchema").cloned().unwrap_or(json!({"type": "object", "properties": {}})),
-                    }})
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    if !job.roots.is_empty() {
-        tool_defs.extend(fs_tool_defs());
-    }
+    let tool_defs = function_defs(hub.as_deref(), !job.roots.is_empty());
     let agent = crate::net::streaming_agent(Duration::from_secs(5), Duration::from_secs(600));
     for _round in 0..12 {
         let mut body = json!({"model": job.model, "messages": messages, "stream": true});
+        if job.num_ctx > 0 {
+            body["options"] = json!({ "num_ctx": job.num_ctx });
+        }
         if !tool_defs.is_empty() {
             body["tools"] = json!(tool_defs);
         }
@@ -1513,6 +1513,28 @@ fn run_ollama(run: &mut Run, job: &Job) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The hub's tools (and the file tools) as function definitions for Ollama and OpenAI-style APIs.
+fn function_defs(hub: Option<&Hub>, fs: bool) -> Vec<Value> {
+    let mut defs: Vec<Value> = hub
+        .map(|h| {
+            h.tools
+                .iter()
+                .map(|t| {
+                    json!({"type": "function", "function": {
+                        "name": t["name"],
+                        "description": t["description"],
+                        "parameters": t.get("inputSchema").cloned().unwrap_or(json!({"type": "object", "properties": {}})),
+                    }})
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if fs {
+        defs.extend(fs_tool_defs());
+    }
+    defs
+}
+
 /// Joins the pieces of streamed OpenAI tool calls (`delta.tool_calls[]`, keyed by `index`) into
 /// `(id, name, arguments)` triples.
 fn merge_tool_calls(delta: &Value, calls: &mut Vec<(String, String, String)>) {
@@ -1559,16 +1581,8 @@ fn run_openai(run: &mut Run, job: &Job) -> anyhow::Result<()> {
         Some(cached_hub(&job.tools))
     };
     let mut messages = vec![json!({"role": "system", "content": job.system})];
-    for m in &job.prior.messages {
-        if m.error || (m.text.trim().is_empty() && m.files.is_empty()) {
-            continue;
-        }
-        let content = if m.role == "user" {
-            user_content(m)
-        } else {
-            m.text.clone()
-        };
-        messages.push(json!({"role": if m.role == "user" { "user" } else { "assistant" }, "content": content}));
+    for (role, content) in &job.history {
+        messages.push(json!({"role": role, "content": content}));
     }
     let images: Vec<String> = job
         .latest
@@ -1605,24 +1619,7 @@ fn run_openai(run: &mut Run, job: &Job) -> anyhow::Result<()> {
         );
         messages.push(json!({"role": "user", "content": parts}));
     }
-    let mut tool_defs: Vec<Value> = hub
-        .as_ref()
-        .map(|h| {
-            h.tools
-                .iter()
-                .map(|t| {
-                    json!({"type": "function", "function": {
-                        "name": t["name"],
-                        "description": t["description"],
-                        "parameters": t.get("inputSchema").cloned().unwrap_or(json!({"type": "object", "properties": {}})),
-                    }})
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    if !job.roots.is_empty() {
-        tool_defs.extend(fs_tool_defs());
-    }
+    let tool_defs = function_defs(hub.as_deref(), !job.roots.is_empty());
     let agent = crate::net::streaming_agent(Duration::from_secs(5), Duration::from_secs(900));
     for _round in 0..12 {
         let mut body = json!({"model": job.model, "messages": messages, "stream": true});
@@ -1806,6 +1803,250 @@ pub struct SendOpts {
     pub client: crate::prompt::Client,
 }
 
+/// What a local model gets: the system prompt, the part of the conversation that fits, the
+/// context window, how much of it is used and, when it was compacted, the new summary.
+struct Fitted {
+    system: String,
+    history: Vec<(String, String)>,
+    window: usize,
+    used: usize,
+    compact: Option<(String, usize)>,
+}
+
+/// A message as a local model reads it in the history.
+fn history_text(m: &Msg) -> String {
+    if m.role == "user" {
+        user_content(m)
+    } else {
+        crate::artifacts::stub(&m.text)
+    }
+}
+
+/// Fits the conversation in a local model's context (Ollama, llama.cpp). When it doesn't fit,
+/// the oldest messages are summarized by the same model ("autocompact") and the user gets a
+/// notice; a message that can't fit even alone is not sent.
+fn fit_local(
+    run: &mut Run,
+    kind: &str,
+    model: &str,
+    prior: &Chat,
+    latest: &Msg,
+    tool_tokens: usize,
+    build: &dyn Fn(&str, usize) -> String,
+) -> anyhow::Result<Fitted> {
+    use crate::context::{self, tokens};
+    let window = if kind == "ollama" {
+        context::ollama_window(model)
+    } else {
+        crate::llamacpp::find()
+            .map(|b| context::llamacpp_window(&b, model))
+            .unwrap_or(context::LOCAL_DEFAULT)
+    };
+    // Room for the answer, and for the current artifacts in the prompt.
+    let reserve = (window / 5).clamp(768, 8_192);
+    let art_budget = (window * 3 / 10).max(600);
+    let latest_t = tokens(&user_content(latest));
+    let n = prior.messages.len();
+    let mut summary = prior.summary.clone();
+    let mut upto = if summary.trim().is_empty() {
+        0
+    } else {
+        prior.summary_upto.min(n)
+    };
+    let mut sys = build(&summary, art_budget);
+    let fixed = |sys: &str| tokens(sys) + tool_tokens + latest_t + reserve;
+    if fixed(&sys) > window {
+        let need = fixed(&build("", 600)) - reserve;
+        if need > window {
+            run.emit(
+                "usage",
+                &json!({"used": need, "window": window}).to_string(),
+            );
+            anyhow::bail!(context::too_long(model, need, window));
+        }
+        // The summary or the artifacts are what's too big: keep them smaller.
+        summary = context::clip(&summary, 300);
+        sys = build(&summary, 600);
+    }
+    let usable = |m: &Msg| !m.error && !(m.text.trim().is_empty() && m.files.is_empty());
+    let hist_of = |from: usize| -> Vec<(String, String)> {
+        prior.messages[from..]
+            .iter()
+            .filter(|m| usable(m))
+            .map(|m| {
+                (
+                    if m.role == "user" {
+                        "user"
+                    } else {
+                        "assistant"
+                    }
+                    .to_string(),
+                    history_text(m),
+                )
+            })
+            .collect()
+    };
+    let size = |h: &[(String, String)]| h.iter().map(|(_, t)| tokens(t) + 4).sum::<usize>();
+    let mut history = hist_of(upto);
+    let budget = window.saturating_sub(fixed(&sys));
+    let mut compact = None;
+    if size(&history) > budget {
+        // Keep the newest messages that fit in half the room, starting on a user message, and
+        // condense everything before them.
+        let mut keep_from = n;
+        let mut used = 0;
+        for i in (upto..n).rev() {
+            if !usable(&prior.messages[i]) {
+                continue;
+            }
+            let t = tokens(&history_text(&prior.messages[i])) + 4;
+            if used + t > budget / 2 {
+                break;
+            }
+            used += t;
+            keep_from = i;
+        }
+        while keep_from < n && prior.messages[keep_from].role != "user" {
+            keep_from += 1;
+        }
+        let old: Vec<&Msg> = prior.messages[upto..keep_from]
+            .iter()
+            .filter(|m| usable(m))
+            .collect();
+        let max_summary = (budget / 3).clamp(200, 1_500);
+        let (new_summary, ok) = match summarize(kind, model, &summary, &old, window, max_summary) {
+            Ok(t) if !t.trim().is_empty() => (t, true),
+            _ => (summary.clone(), false),
+        };
+        summary = context::clip(&new_summary, max_summary);
+        upto = keep_from;
+        run.notice(context::notice(ok));
+        compact = Some((summary.clone(), upto));
+        sys = build(&summary, art_budget);
+        history = hist_of(upto);
+        // Still too big (a huge last answer): drop from the oldest kept.
+        let budget = window.saturating_sub(fixed(&sys));
+        while size(&history) > budget && !history.is_empty() {
+            history.remove(0);
+        }
+    }
+    // Chat templates want the conversation to start with the user.
+    while history.first().map(|h| h.0 != "user").unwrap_or(false) {
+        history.remove(0);
+    }
+    let used = fixed(&sys) - reserve + size(&history);
+    run.emit(
+        "usage",
+        &json!({"used": used, "window": window}).to_string(),
+    );
+    Ok(Fitted {
+        system: sys,
+        history,
+        window,
+        used,
+        compact,
+    })
+}
+
+/// Condenses `old` (and the summary there already was) with the same model, without tools.
+fn summarize(
+    kind: &str,
+    model: &str,
+    prev: &str,
+    old: &[&Msg],
+    window: usize,
+    max_tokens: usize,
+) -> anyhow::Result<String> {
+    use crate::context::{self, tokens};
+    let en = crate::settings::english();
+    let room = window.saturating_sub(max_tokens + tokens(context::SUMMARY_PROMPT) + 512);
+    let mut convo = String::new();
+    for m in old {
+        let who = if m.role == "user" {
+            "User"
+        } else {
+            "Assistant"
+        };
+        let mut t = crate::artifacts::stub(m.text.trim());
+        for f in &m.files {
+            t.push_str(&format!("\n[attached: {}]", f.name));
+        }
+        convo.push_str(&format!("{who}: {t}\n\n"));
+    }
+    let mut body = String::new();
+    if !prev.trim().is_empty() {
+        body.push_str(&format!(
+            "Summary of what came before:\n{}\n\n",
+            prev.trim()
+        ));
+    }
+    // Newest last; if it doesn't all fit, the oldest part goes (the previous summary covers it).
+    let max_chars = (room * 7 / 2).saturating_sub(body.len()).max(2_000);
+    if convo.len() > max_chars {
+        let mut st = convo.len() - max_chars;
+        while !convo.is_char_boundary(st) {
+            st += 1;
+        }
+        convo = format!("[…]\n{}", &convo[st..]);
+    }
+    body.push_str("Conversation to condense:\n\n");
+    body.push_str(&convo);
+    body.push_str(&format!(
+        "\n\nWrite the summary now, in {}, in at most about {} words.",
+        if en { "English" } else { "Spanish" },
+        max_tokens * 3 / 4
+    ));
+    complete(kind, model, context::SUMMARY_PROMPT, &body, window)
+}
+
+/// One answer from a local model, without streaming or tools.
+fn complete(
+    kind: &str,
+    model: &str,
+    system: &str,
+    user: &str,
+    window: usize,
+) -> anyhow::Result<String> {
+    let agent = crate::net::agent(Duration::from_secs(5), Duration::from_secs(240));
+    let messages =
+        json!([{"role": "system", "content": system}, {"role": "user", "content": user}]);
+    let text = if kind == "ollama" {
+        let v: Value = agent
+            .post("http://127.0.0.1:11434/api/chat")
+            .send_json(json!({"model": model, "messages": messages, "stream": false, "options": {"num_ctx": window}}))?
+            .body_mut()
+            .read_json()?;
+        v["message"]["content"].as_str().unwrap_or("").to_string()
+    } else {
+        let base = crate::llamacpp::find().ok_or_else(|| anyhow::anyhow!("llama.cpp"))?;
+        let key = crate::settings::load()
+            .extra
+            .get("llamacpp_key")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        let mut req = agent.post(&format!("{base}/v1/chat/completions"));
+        if !key.is_empty() {
+            req = req.header("Authorization", &format!("Bearer {key}"));
+        }
+        let v: Value = req
+            .send_json(json!({"model": model, "messages": messages, "stream": false}))?
+            .body_mut()
+            .read_json()?;
+        v["choices"][0]["message"]["content"]
+            .as_str()
+            .unwrap_or("")
+            .to_string()
+    };
+    // Reasoning models may think out loud first.
+    let text = match text.find("</think>") {
+        Some(i) => text[i + "</think>".len()..].to_string(),
+        None => text,
+    };
+    Ok(text.trim().to_string())
+}
+
 /// Can this model run tools (the hub, file reading)?
 fn runner_tools(kind: &str) -> bool {
     matches!(kind, "claude" | "codex" | "gemini" | "ollama" | "llamacpp")
@@ -1830,6 +2071,11 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
     );
     if let Some(n) = o.truncate {
         c.messages.truncate(n);
+        // The summary covered messages that are gone now: start over.
+        if c.summary_upto > c.messages.len() {
+            c.summary.clear();
+            c.summary_upto = 0;
+        }
     }
     if c.title.is_empty() {
         let first = if text.is_empty() {
@@ -1921,9 +2167,13 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
             thinking: String::new(),
             tools: Vec::new(),
             tool_ids: Vec::new(),
+            notice: String::new(),
         };
         let (kind, name) = model.split_once(':').unwrap_or((model.as_str(), ""));
         let prompt = transcript(&prior, &latest);
+        let mut compacted: Option<(String, usize)> = None;
+        let mut ctx_usage = (0usize, 0usize);
+        let mut fit_error: Option<anyhow::Error> = None;
         let res = if !agent.is_empty() {
             run_opencue(&mut run, &agent, &prompt)
         } else {
@@ -1977,41 +2227,87 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
                 .map(|a| a.name)
                 .collect();
             let tools_on = if can { tools.clone() } else { Vec::new() };
-            let system = crate::prompt::build(&crate::prompt::Ctx {
-                runner: kind,
-                model: name,
-                tools: &tools_on,
-                project: project.as_ref(),
-                folder: &c.folder,
-                mode: &c.mode,
-                fs_access,
-                attachments_dir: att_dir,
-                active_skills: &active,
-                catalog: &catalog,
-                knowledge: &knowledge,
-                agents: &agents,
-                client: &client,
-            });
+            // The latest version of each artifact goes in the prompt whole, once; the history
+            // only says where each one was made (see `artifacts::stub`).
+            let arts = crate::artifacts::current(
+                prior
+                    .messages
+                    .iter()
+                    .filter(|m| m.role == "assistant" && !m.error)
+                    .map(|m| m.text.as_str()),
+            );
+            let build = |summary: &str, art_budget: usize| {
+                crate::prompt::build(&crate::prompt::Ctx {
+                    summary,
+                    artifacts: &arts,
+                    artifact_budget: art_budget,
+                    runner: kind,
+                    model: name,
+                    tools: &tools_on,
+                    project: project.as_ref(),
+                    folder: &c.folder,
+                    mode: &c.mode,
+                    fs_access,
+                    attachments_dir: att_dir.clone(),
+                    active_skills: &active,
+                    catalog: &catalog,
+                    knowledge: &knowledge,
+                    agents: &agents,
+                    client: &client,
+                })
+            };
+            let local = matches!(kind, "ollama" | "llamacpp");
+            let mut history = Vec::new();
+            let mut num_ctx = 0;
+            let system = if local {
+                let fs = !roots.is_empty();
+                let hub = (!tools_on.is_empty()).then(|| cached_hub(&tools_on));
+                let tool_tokens = crate::context::tokens(
+                    &serde_json::to_string(&function_defs(hub.as_deref(), fs)).unwrap_or_default(),
+                );
+                match fit_local(&mut run, kind, name, &prior, &latest, tool_tokens, &build) {
+                    Ok(f) => {
+                        history = f.history;
+                        num_ctx = f.window;
+                        if let Some(cmp) = f.compact {
+                            compacted = Some(cmp);
+                        }
+                        ctx_usage = (f.used, f.window);
+                        f.system
+                    }
+                    Err(e) => {
+                        fit_error = Some(e);
+                        String::new()
+                    }
+                }
+            } else {
+                build(&prior.summary, 30_000)
+            };
             let job = Job {
                 kind: kind.to_string(),
                 model: name.to_string(),
                 tools: tools_on,
                 system,
                 prompt,
-                prior,
                 latest,
                 folder: crate::paths::expand(&c.folder),
                 mode: c.mode.clone(),
                 roots,
+                history,
+                num_ctx,
             };
-            match job.kind.as_str() {
-                "claude" => run_claude(&mut run, &job),
-                "codex" => run_codex(&mut run, &job),
-                "gemini" => run_gemini(&mut run, &job),
-                "ollama" => run_ollama(&mut run, &job),
-                "llamacpp" => run_openai(&mut run, &job),
-                "opencue" => run_opencue(&mut run, &job.model, &job.prompt),
-                _ => Err(anyhow::anyhow!("Elegí un modelo")),
+            if let Some(e) = fit_error.take() {
+                Err(e)
+            } else {
+                match job.kind.as_str() {
+                    "claude" => run_claude(&mut run, &job),
+                    "codex" => run_codex(&mut run, &job),
+                    "gemini" => run_gemini(&mut run, &job),
+                    "ollama" => run_ollama(&mut run, &job),
+                    "llamacpp" => run_openai(&mut run, &job),
+                    "opencue" => run_opencue(&mut run, &job.model, &job.prompt),
+                    _ => Err(anyhow::anyhow!("Elegí un modelo")),
+                }
             }
         };
         let (msg_text, error) = match res {
@@ -2043,8 +2339,17 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
                 error,
                 thinking: run.thinking.clone(),
                 agent: agent.clone(),
+                notice: run.notice.clone(),
                 ..Default::default()
             });
+            if let Some((sum, upto)) = compacted {
+                saved.summary = sum;
+                saved.summary_upto = upto;
+            }
+            if ctx_usage.1 > 0 {
+                saved.ctx_used = ctx_usage.0;
+                saved.ctx_window = ctx_usage.1;
+            }
             saved.updated = now();
             save(&saved);
         }

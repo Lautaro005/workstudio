@@ -3,7 +3,7 @@
 // Ollama model or an OpenCue agent (@name), with brain, Lumina and web search as pills, files and a
 // working folder attached, skills and projects. The system prompt is built on the Rust side.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Chats, Folder, Folders, MessageSquarePlus, MoreHorizontal, Search, Trash2, Pencil, X, Lock } from "../components/icons";
+import { Chats, Folder, Folders, MessageSquarePlus, MoreHorizontal, Search, Trash2, Pencil, X, Lock, Shapes } from "../components/icons";
 import { call, inTauri, type Attachment, type Chat as ChatT, type ChatModel, type ChatSummary, type McpServer, type OpenCueAgent, type Project, type Skill } from "../lib/api";
 import { useStore } from "../lib/store";
 import { locale, useLang, useT } from "../lib/i18n";
@@ -11,12 +11,13 @@ import { Logo, timeAgo, usePopover } from "../components/ui";
 import { allModels, visibleModels } from "../lib/chatModels";
 import { collectArtifacts, parseParts, type Artifact } from "../lib/artifacts";
 import { Composer, emptyDraft, PILLS, type Draft, type Pill } from "../components/chat/Composer";
-import { AnswerBody, BotMessage, lookOfModel, Thinking, ToolList, UserMessage } from "../components/chat/Message";
-import { ArtifactPanel } from "../components/chat/ArtifactPanel";
+import { AnswerBody, BotMessage, lookOfModel, Notice, Thinking, ToolList, UserMessage } from "../components/chat/Message";
+import { ArtifactList, ArtifactPanel } from "../components/chat/ArtifactPanel";
+import { ArtifactsLibrary } from "./ChatArtifacts";
 import { ProjectModal, ProjectPage, ProjectsList, SkillsModal } from "./ChatProject";
 import { Glyph } from "../components/ui";
 
-type View = { kind: "chat" } | { kind: "projects" } | { kind: "project"; id: string };
+type View = { kind: "chat" } | { kind: "projects" } | { kind: "project"; id: string } | { kind: "artifacts" };
 
 export function Chat() {
   const { settings, saveSettings, chatLive, chatTick, chatStarted, toast, statuses, route, chatIntent } = useStore();
@@ -225,7 +226,7 @@ export function Chat() {
   const arts = useMemo(() => collectArtifacts([...messages.filter((m) => m.role === "assistant").map((m) => m.text), live?.text ?? ""]), [messages, live?.text]);
   const versionOf = (a: Artifact) => {
     const l = arts.get(a.id) ?? [];
-    const i = l.findIndex((x) => x.content === a.content);
+    const i = l.findIndex((x) => (x.raw ?? x.content) === a.content);
     return (i >= 0 ? i : l.length - 1) + 1;
   };
   const openArtifact = (a: Artifact) => setPanel({ id: a.id, index: versionOf(a) - 1, follow: a.open });
@@ -238,7 +239,20 @@ export function Chat() {
     const n = (arts.get(last.artifact.id)?.length ?? 1) - 1;
     setPanel((p) => (p && !p.follow && p.id !== last.artifact.id ? p : { id: last.artifact.id, index: n, follow: true }));
   }, [live?.text]); // eslint-disable-line react-hooks/exhaustive-deps
-  const panelVersions = panel ? arts.get(panel.id) : undefined;
+  const panelVersions = panel && panel.id ? arts.get(panel.id) : undefined;
+  const panelOpen = !!panel && (panel.id === "" || !!panelVersions?.length);
+  // An artifact another view asked to open (Chat → Artifacts).
+  const [wantArt, setWantArt] = useState<string | null>(null);
+  useEffect(() => {
+    if (!wantArt || !chat) return;
+    const l = arts.get(wantArt);
+    if (l) setPanel({ id: wantArt, index: l.length - 1, follow: false });
+    setWantArt(null);
+  }, [wantArt, chat, arts]);
+  const fixArtifact = (text: string) => {
+    if (running) return;
+    send({ text, files: [], truncate: messages.length });
+  };
 
   const lastUser = (() => {
     for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === "user") return i;
@@ -247,13 +261,10 @@ export function Chat() {
 
   const hint = draft.agent
     ? t("Le escribís a {name} en OpenCue: responde con sus propias herramientas.", { name: draft.agent })
-    : [
-        activeTools.length ? t("Usa: {list}", { list: activeTools.map((x) => PILLS.find((p) => p.id === x)?.label).join(", ") }) : t("Sin herramientas"),
-        draft.folder ? `${draft.folder.split(/[\\/]/).pop()} (${draft.mode === "edit" ? t("edita") : t("solo lectura")})` : "",
-        t("/ skills · @ agentes · Shift+Enter: nueva línea"),
-      ]
-        .filter(Boolean)
-        .join(" · ");
+    : draft.folder
+      ? t("Carpeta de trabajo: {name} ({mode})", { name: draft.folder.split(/[\\/]/).pop() ?? "", mode: draft.mode === "edit" ? t("edita") : t("solo lectura") })
+      : "";
+  const usage = live?.usage ?? (chat?.ctx_window ? { used: chat.ctx_used ?? 0, window: chat.ctx_window } : null);
 
   const composer = (
     <Composer
@@ -276,6 +287,7 @@ export function Chat() {
       placeholder={view.kind === "project" ? t("Empezá un chat en {name}…", { name: chatProject?.name ?? "" }) : undefined}
       autoFocus
       hint={hint}
+      usage={current && model.split(":")[0] === chat?.model.split(":")[0] ? usage : null}
     />
   );
 
@@ -307,7 +319,7 @@ export function Chat() {
   const project = view.kind === "project" ? projectOf(view.id) : undefined;
 
   return (
-    <div className={`chat-view ${panel && panelVersions ? "with-panel" : ""}`}>
+    <div className={`chat-view ${panelOpen && view.kind === "chat" ? "with-panel" : ""}`}>
       <aside className="chat-list">
         <button className="btn primary sm" onClick={() => newChat()} style={{ width: "100%" }}>
           <MessageSquarePlus /> {t("Nuevo chat")}
@@ -325,8 +337,11 @@ export function Chat() {
           <button className={view.kind === "chat" && !current ? "on" : ""} onClick={() => newChat()}>
             <Chats /> {t("Chats")}
           </button>
-          <button className={view.kind !== "chat" ? "on" : ""} onClick={() => setView({ kind: "projects" })}>
+          <button className={view.kind === "projects" || view.kind === "project" ? "on" : ""} onClick={() => setView({ kind: "projects" })}>
             <Folders /> {t("Proyectos")}
+          </button>
+          <button className={view.kind === "artifacts" ? "on" : ""} onClick={() => setView({ kind: "artifacts" })}>
+            <Shapes /> {t("Artefactos")}
           </button>
         </nav>
         <div className="chat-items">
@@ -363,7 +378,18 @@ export function Chat() {
         </div>
       </aside>
 
-      {view.kind === "projects" ? (
+      {view.kind === "artifacts" ? (
+        <section className="chat-main scroll">
+          <ArtifactsLibrary
+            projects={projects}
+            tick={chatTick}
+            onOpen={(chatId, artId) => {
+              openChat(chatId);
+              setWantArt(artId);
+            }}
+          />
+        </section>
+      ) : view.kind === "projects" ? (
         <section className="chat-main scroll">
           <ProjectsList projects={projects} chats={list} onOpen={(id) => newChat(id)} onNew={() => setProjectModal({ open: true, project: null })} />
         </section>
@@ -401,6 +427,9 @@ export function Chat() {
               onRename={(title) => current && rename(current, title)}
               onMove={moveTo}
               onDelete={() => current && deleteChat(current)}
+              artifacts={arts.size}
+              artifactsOn={panel?.id === ""}
+              onArtifacts={() => setPanel((p) => (p?.id === "" ? null : { id: "", index: 0, follow: false }))}
             />
           )}
           <div className="chat-scroll" ref={scroller} onScroll={onScroll}>
@@ -441,6 +470,7 @@ export function Chat() {
                     <Glyph icon={lookOfModel(pending?.agent ? "opencue:" : chat?.model || model)[0]} color={lookOfModel(pending?.agent ? "opencue:" : chat?.model || model)[1]} className="xs" />
                     {pending?.agent ? t("Agente {name}", { name: pending.agent }) : modelName(model)}
                   </div>
+                  {live?.notice && <Notice text={live.notice} />}
                   <Thinking text={live?.thinking ?? ""} live={!live?.text} />
                   <ToolList tools={live?.tools ?? []} live />
                   {live?.text ? (
@@ -468,8 +498,16 @@ export function Chat() {
         </section>
       )}
 
-      {panel && panelVersions && panelVersions.length > 0 && (
-        <ArtifactPanel versions={panelVersions} index={Math.min(panel.index, panelVersions.length - 1)} onIndex={(i) => setPanel({ ...panel, index: i, follow: false })} onClose={() => setPanel(null)} />
+      {view.kind === "chat" && panel && panel.id === "" && <ArtifactList items={[...arts.values()]} onPick={(id) => setPanel({ id, index: (arts.get(id)?.length ?? 1) - 1, follow: false })} onClose={() => setPanel(null)} />}
+      {view.kind === "chat" && panel && panelVersions && panelVersions.length > 0 && (
+        <ArtifactPanel
+          versions={panelVersions}
+          index={Math.min(panel.index, panelVersions.length - 1)}
+          onIndex={(i) => setPanel({ ...panel, index: i, follow: false })}
+          onClose={() => setPanel(null)}
+          onBack={() => setPanel({ id: "", index: 0, follow: false })}
+          onFix={running ? undefined : fixArtifact}
+        />
       )}
 
       <ProjectModal
@@ -508,7 +546,13 @@ function ChatHeader({
   onRename,
   onMove,
   onDelete,
+  artifacts,
+  artifactsOn,
+  onArtifacts,
 }: {
+  artifacts: number;
+  artifactsOn: boolean;
+  onArtifacts: () => void;
   title: string;
   project?: Project;
   folder: string;
@@ -546,6 +590,11 @@ function ChatHeader({
         </span>
       )}
       <span className="spacer" />
+      {artifacts > 0 && (
+        <button className={`btn sm ghost art-toggle ${artifactsOn ? "on" : ""}`} onClick={onArtifacts} title={t("Artefactos de este chat")} aria-pressed={artifactsOn}>
+          <Shapes /> <span className="art-toggle-txt">{t("Artefactos")}</span> <span className="count">{artifacts}</span>
+        </button>
+      )}
       {canEdit && (
         <div ref={menu.ref} style={{ position: "relative" }}>
           <button className="icon-btn sm" onClick={() => menu.setOpen(!menu.open)} aria-label={t("Más")}>

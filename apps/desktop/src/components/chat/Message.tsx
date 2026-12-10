@@ -2,7 +2,7 @@
 // answers full width with the model's reasoning (collapsed), the tools it used, Markdown and
 // artifact cards; copy / edit / regenerate on hover.
 import { useEffect, useState } from "react";
-import { ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, Code, Copy, FileIc, FilePdf, FileText, ImageIc, Lightbulb, Loader2, Pencil, RotateCw, Wrench, Zap, AtSign, Browser, BookOpen } from "../icons";
+import { ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, Code, Copy, FileIc, FilePdf, FileText, ImageIc, Lightbulb, Loader2, Pencil, RotateCw, Wrench, Zap, AtSign, Browser, BookOpen, Table, Info } from "../icons";
 import { Markdown } from "../Markdown";
 import { Glyph } from "../ui";
 import { useT } from "../../lib/i18n";
@@ -110,15 +110,36 @@ export function Thinking({ text, live }: { text: string; live?: boolean }) {
   );
 }
 
+/** A note about how the answer was made (the conversation was compacted). */
+export function Notice({ text }: { text: string }) {
+  return (
+    <div className="msg-notice" role="note">
+      <Info /> <span>{text}</span>
+    </div>
+  );
+}
+
 export function ArtifactCard({ a, version, onOpen, active }: { a: Artifact; version: number; onOpen: () => void; active: boolean }) {
   const t = useT();
-  const I = a.type === "html" ? Browser : a.type === "markdown" ? BookOpen : a.type === "svg" ? ImageIc : Code;
-  const kind = a.type === "html" ? t("Página") : a.type === "markdown" ? t("Documento") : a.type === "svg" ? t("Imagen") : a.language || t("Código");
+  const I = a.patch ? Pencil : a.type === "html" ? Browser : a.type === "markdown" ? BookOpen : a.type === "svg" || a.type === "mermaid" ? ImageIc : a.type === "csv" ? Table : Code;
+  const kind = a.patch
+    ? t("Cambios")
+    : a.type === "html"
+      ? t("Página")
+      : a.type === "markdown"
+        ? t("Documento")
+        : a.type === "svg"
+          ? t("Imagen")
+          : a.type === "mermaid"
+            ? t("Diagrama")
+            : a.type === "csv"
+              ? t("Tabla")
+              : a.language || t("Código");
   return (
     <button className={`artifact-card ${active ? "on" : ""}`} onClick={onOpen}>
       <span className="artifact-ic">{a.open ? <Loader2 className="spin" /> : <I />}</span>
       <span className="artifact-txt">
-        <b>{a.title}</b>
+        <b>{a.title || a.id}</b>
         <span>
           {a.open ? t("Escribiendo…") : t("Abrir")} · {kind}
           {version > 1 ? ` · v${version}` : ""}
@@ -251,6 +272,7 @@ export function BotMessage({
           </span>
         )}
       </div>
+      {m.notice && <Notice text={m.notice} />}
       <Thinking text={m.thinking ?? ""} />
       <ToolList tools={m.tools} />
       <AnswerBody text={m.text} onArtifact={onArtifact} activeArtifact={activeArtifact} versionOf={versionOf} />

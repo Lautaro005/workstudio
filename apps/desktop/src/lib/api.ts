@@ -177,6 +177,7 @@ export type ChatMsg = {
   thinking?: string;
   agent?: string;
   skills?: string[];
+  notice?: string;
 };
 export type Chat = {
   id: string;
@@ -190,7 +191,12 @@ export type Chat = {
   folder?: string;
   mode?: "read" | "edit" | string;
   skills?: string[];
+  summary?: string;
+  summary_upto?: number;
+  ctx_used?: number;
+  ctx_window?: number;
 };
+export type IndexedArtifact = { chat: string; chat_title: string; project: string; updated: number; id: string; kind: string; title: string; language: string; versions: number; size: number; preview: string };
 export type ChatSummary = { id: string; title: string; updated: number; model: string; project?: string };
 export type Project = {
   id: string;

@@ -1,7 +1,9 @@
 mod apps;
+mod artifacts;
 mod automations;
 mod catalog;
 mod chat;
+mod context;
 mod hub;
 mod llamacpp;
 mod mcp;
@@ -745,6 +747,14 @@ fn artifact_save(path: String, content: String) -> R<()> {
     std::fs::write(path, content).map_err(e)
 }
 
+/// Every artifact of every chat (Chat → Artifacts).
+#[tauri::command]
+async fn artifacts_index() -> Vec<artifacts::Indexed> {
+    tauri::async_runtime::spawn_blocking(artifacts::index)
+        .await
+        .unwrap_or_default()
+}
+
 /// Opens an artifact with the system (the browser for HTML).
 #[tauri::command]
 fn artifact_open(name: String, content: String) -> R<()> {
@@ -1106,6 +1116,7 @@ pub fn run() {
             artifact_put,
             artifact_save,
             artifact_open,
+            artifacts_index,
             chat_stop,
             chat_running,
             notes_list,

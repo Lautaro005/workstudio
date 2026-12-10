@@ -4,25 +4,51 @@
 // the right next to Send.
 import { useEffect, useRef, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { ArrowUp, AtSign, Bot, Brain, Check, ChevronDown, ChevronRight, Folder, FolderPlus, Globe, Lock, NotebookPen, Notebook, Paperclip, Pencil, Plus, Square, Zap, Settings as Gear, Mic } from "../icons";
+import { ArrowUp, AtSign, Bot, Brain, Check, ChevronDown, ChevronRight, Folder, FolderPlus, Globe, Lock, Notebook, Paperclip, Pencil, Plus, Square, Zap, Settings as Gear, Mic, Waveform } from "../icons";
 import { call, inTauri, type Attachment, type ChatModel, type OpenCueAgent, type Skill } from "../../lib/api";
 import { useLang, useT } from "../../lib/i18n";
 import { speechErrorHint, speechLang, useSpeech } from "../../lib/speech";
 import { useStore } from "../../lib/store";
-import { Glyph, usePopover } from "../ui";
+import { BrandImg, Glyph, usePopover } from "../ui";
 import { filterSkills, GroupedSkills, SearchInput } from "../skills";
 import { FileChip, GROUP_LOOK } from "./Message";
 
 export type Draft = { text: string; files: Attachment[]; skills: string[]; folder: string; mode: string; agent: string };
 export const emptyDraft = (): Draft => ({ text: "", files: [], skills: [], folder: "", mode: "read", agent: "" });
 
-export type Pill = { id: string; label: string; icon: typeof Brain; tone: string; app?: string };
+export type Pill = { id: string; label: string; icon: typeof Brain; tone: string; app?: string; hint: string };
 export const PILLS: Pill[] = [
-  { id: "brain", label: "brain", icon: Brain, tone: "clay", app: "brain" },
-  { id: "lumina", label: "Lumina", icon: NotebookPen, tone: "mustard", app: "lumina" },
-  { id: "openblocks", label: "OpenBlocks", icon: Notebook, tone: "ink", app: "openblocks" },
-  { id: "web", label: "Web", icon: Globe, tone: "olive" },
+  { id: "brain", label: "brain", icon: Brain, tone: "clay", app: "brain", hint: "Tu memoria y tus notas" },
+  { id: "lumina", label: "Lumina", icon: Waveform, tone: "mustard", app: "lumina", hint: "Tus reuniones y archivos" },
+  { id: "openblocks", label: "OpenBlocks", icon: Notebook, tone: "ink", app: "openblocks", hint: "Tus páginas de notas" },
+  { id: "web", label: "Web", icon: Globe, tone: "olive", hint: "Buscar y leer en internet" },
 ];
+
+/** A tool's own logo (the app's icon), or its glyph for the web. */
+export function PillIcon({ p, size = 15 }: { p: Pill; size?: number }) {
+  if (p.app) return <BrandImg name={p.app} className="pill-brand" />;
+  const I = p.icon;
+  return <I size={size} />;
+}
+
+/** How full the model's context is; when it fills up, the earlier messages get summarized. */
+export function ContextMeter({ used, window }: { used: number; window: number }) {
+  const t = useT();
+  const pct = Math.max(0, Math.min(1, used / Math.max(1, window)));
+  const r = 6.5;
+  const c = 2 * Math.PI * r;
+  const k = (n: number) => (n >= 10000 ? Math.round(n / 1000) + "k" : (n / 1000).toFixed(1) + "k");
+  const level = pct > 0.85 ? "high" : pct > 0.6 ? "mid" : "low";
+  const tip = t("Contexto usado: {u} de {w} tokens ({p}%). Cuando se llena, resumo los mensajes anteriores para seguir.", { u: k(used), w: k(window), p: Math.round(pct * 100) });
+  return (
+    <span className={`ctx-meter ${level}`} title={tip} aria-label={tip} role="img">
+      <svg width="18" height="18" viewBox="0 0 16 16">
+        <circle cx="8" cy="8" r={r} className="ctx-meter-track" />
+        <circle cx="8" cy="8" r={r} className="ctx-meter-fill" strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 8 8)" />
+      </svg>
+    </span>
+  );
+}
 
 const baseName = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
 
@@ -88,6 +114,7 @@ export function Composer({
   placeholder,
   autoFocus,
   hint,
+  usage,
 }: {
   draft: Draft;
   setDraft: (d: Draft | ((d: Draft) => Draft)) => void;
@@ -108,6 +135,7 @@ export function Composer({
   placeholder?: string;
   autoFocus?: boolean;
   hint?: string;
+  usage?: { used: number; window: number } | null;
 }) {
   const t = useT();
   const toast = useStore((s) => s.toast);
@@ -325,7 +353,7 @@ export function Composer({
           ref={input}
           rows={1}
           value={draft.text}
-          placeholder={draft.agent ? t("Mensaje para {name}…", { name: draft.agent }) : (placeholder ?? t("Escribí un mensaje…"))}
+          placeholder={draft.agent ? t("Mensaje para {name}…", { name: draft.agent }) : (placeholder ?? t("Escribí un mensaje… (/ skills, @ agentes)"))}
           aria-label={t("Mensaje")}
           onPaste={onPaste}
           onChange={(e) => {
@@ -348,8 +376,8 @@ export function Composer({
           }}
         />
         <div className="composer-bar">
-          <div ref={plus.ref} style={{ position: "relative" }}>
-            <button type="button" className={`round-btn ${plus.open ? "on" : ""}`} onClick={() => plus.setOpen(!plus.open)} aria-label={t("Agregar")} title={t("Agregar archivos, carpeta, skills o un agente")}>
+          <div ref={plus.ref} className="composer-tools">
+            <button type="button" className={`tool-btn ${plus.open ? "on" : ""}`} onClick={() => plus.setOpen(!plus.open)} aria-label={t("Agregar y herramientas")} title={t("Archivos, carpeta, skills, agentes y herramientas")}>
               <Plus />
             </button>
             {plus.open && (
@@ -362,7 +390,6 @@ export function Composer({
                     <button className="menu-item" onClick={pickFolder}>
                       <FolderPlus /> {draft.folder ? t("Cambiar carpeta de trabajo") : t("Agregar carpeta de trabajo")}
                     </button>
-                    <div className="menu-sep" />
                     <button className="menu-item" onClick={() => setSub("skills")}>
                       <Zap /> {t("Skills")}
                       <span className="muted" style={{ marginLeft: "auto" }}>
@@ -374,6 +401,25 @@ export function Composer({
                       <AtSign /> {t("Enviar a un agente de OpenCue")}
                       <ChevronRight size={13} style={{ marginLeft: "auto" }} />
                     </button>
+                    <div className="menu-label">{t("Herramientas")}</div>
+                    {PILLS.map((p) => {
+                      const ready = pillReady(p);
+                      const usable = canTools && ready && !draft.agent;
+                      const on = usable && tools.includes(p.id);
+                      const why = draft.agent ? t("El agente usa sus propias herramientas") : !canTools ? t("Este modelo no usa herramientas") : !ready ? t("{name} no está instalada o está fuera del servidor MCP", { name: p.label }) : t(p.hint);
+                      return (
+                        <button key={p.id} role="menuitemcheckbox" aria-checked={on} className={`menu-item tool-item ${usable ? "" : "off"}`} onClick={() => usable && onToggleTool(p.id)} title={why} aria-disabled={!usable}>
+                          <span className="tool-ic">
+                            <PillIcon p={p} />
+                          </span>
+                          <span className="sug-txt">
+                            <b>{p.label}</b>
+                            <span className="muted">{why}</span>
+                          </span>
+                          <span className={`switch ${on ? "on" : ""}`} aria-hidden />
+                        </button>
+                      );
+                    })}
                   </>
                 )}
                 {sub === "skills" && (
@@ -418,24 +464,19 @@ export function Composer({
                 )}
               </div>
             )}
-          </div>
-          <div className="pills" role="group" aria-label={t("Herramientas")}>
-            {PILLS.map((p) => {
-              const ready = pillReady(p);
-              const on = canTools && ready && tools.includes(p.id) && !draft.agent;
-              const I = p.icon;
-              const why = draft.agent ? t("El agente usa sus propias herramientas") : !canTools ? t("Este modelo no usa herramientas") : !ready ? t("{name} no está instalada o está fuera del servidor MCP", { name: p.label }) : on ? t("Desactivar {name}", { name: p.label }) : t("Activar {name}", { name: p.label });
-              return (
-                <button key={p.id} type="button" className={`pill ${p.tone} ${on ? "on" : ""}`} disabled={!canTools || !ready || !!draft.agent} onClick={() => onToggleTool(p.id)} title={why} aria-pressed={on}>
-                  <I /> <span>{p.label}</span>
+            {!draft.agent &&
+              canTools &&
+              PILLS.filter((p) => tools.includes(p.id) && pillReady(p)).map((p) => (
+                <button key={p.id} type="button" className="tool-mini" onClick={() => onToggleTool(p.id)} title={t("{name} activado: tocá para apagarlo", { name: p.label })} aria-label={t("Desactivar {name}", { name: p.label })}>
+                  <PillIcon p={p} size={14} />
                 </button>
-              );
-            })}
+              ))}
           </div>
           <span className="spacer" />
+          {usage && usage.window > 0 && !draft.agent && <ContextMeter used={usage.used} window={usage.window} />}
           {!draft.agent && <ModelPicker models={models} value={model} onChange={onModel} loading={loadingModels} />}
           {!running && (
-            <button type="button" className={`round-btn mic ${speech.listening ? "on" : ""}`} onClick={toggleMic} aria-pressed={speech.listening} title={speech.listening ? t("Dejar de dictar") : speech.supported ? t("Dictar con el micrófono (reconocimiento de voz del sistema)") : t("Dictar con el micrófono (no disponible en esta ventana)")} aria-label={t("Dictar")}>
+            <button type="button" className={`tool-btn mic ${speech.listening ? "on" : ""}`} onClick={toggleMic} aria-pressed={speech.listening} title={speech.listening ? t("Dejar de dictar") : speech.supported ? t("Dictar con el micrófono (reconocimiento de voz del sistema)") : t("Dictar con el micrófono (no disponible en esta ventana)")} aria-label={t("Dictar")}>
               <Mic />
             </button>
           )}

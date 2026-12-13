@@ -217,9 +217,13 @@ export const mock = {
         const repaso = /repaso|estudiar/i.test(o.text);
         if (String(o.model).startsWith("ollama:") || String(o.model).startsWith("llamacpp:")) {
           const used = Math.min(16384, 2400 + c.messages.length * 1800);
-          Object.assign(c, { ctx_used: used, ctx_window: 16384 });
-          setTimeout(() => emit("chat-event", { chat: c!.id, kind: "usage", text: JSON.stringify({ used, window: 16384 }) }), 80);
+          Object.assign(c, { ctx_used: used, ctx_window: 16384, ctx_auto: 13107 });
+          setTimeout(() => emit("chat-event", { chat: c!.id, kind: "usage", text: JSON.stringify({ used, window: 16384, auto: 13107 }) }), 80);
           if (c.messages.length > 6) setTimeout(() => emit("chat-event", { chat: c!.id, kind: "notice", text: "La conversación se hizo larga para este modelo, así que resumí los mensajes anteriores para poder seguir." }), 90);
+        } else if (String(o.model).startsWith("claude:")) {
+          const used = 6200 + c.messages.length * 900;
+          Object.assign(c, { ctx_used: used, ctx_window: 200000, ctx_auto: 0 });
+          setTimeout(() => emit("chat-event", { chat: c!.id, kind: "usage", text: JSON.stringify({ used, window: 200000, auto: 0 }) }), 80);
         }
         const answer = repaso
           ? 'Armé el repaso con cuatro modos.\n\n<artifact id="repaso" type="html" title="Repaso de Obligaciones">\n<!doctype html><html><head><style>body{font-family:system-ui;padding:24px}.view{display:none}.view.active{display:block}.menu-item{border:1px solid #ccc;border-radius:10px;padding:12px;margin:6px 0;cursor:pointer}</style></head><body><div id="main" class="view active"><h1>Repaso</h1><div class="menu-item" data-view="cards">Flashcards</div><div class="menu-item" data-view="quiz">Multiple choice</div></div><div id="cards" class="view"><button onclick="showView(\'main\')">Volver</button><p>Aquí irán las tarjetas.</p></div><div id="quiz" class="view"><button onclick="volver()">Volver</button></div><script>function showView(id){document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));document.getElementById(id).classList.add("active")}document.getElementById("score").textContent="0";</script></body></html>\n</artifact>\n\nElegí un modo para empezar.'

@@ -81,6 +81,9 @@ pub struct Chat {
     /// How full the context was on the last answer, in tokens (0 = unknown).
     pub ctx_used: usize,
     pub ctx_window: usize,
+    /// From how many tokens the conversation gets summarized (autocompact); 0 = never (the
+    /// models behind Claude Code, Codex and Gemini).
+    pub ctx_auto: usize,
 }
 
 #[derive(Serialize, Clone)]
@@ -811,6 +814,8 @@ struct Job {
     /// new message, and the context to ask for.
     history: Vec<(String, String)>,
     num_ctx: usize,
+    /// Tokens the tool definitions may take (local models; 0 = no limit).
+    tool_budget: usize,
 }
 
 /// The whole conversation as one prompt, for the runners that take a single message.
@@ -1432,7 +1437,7 @@ fn run_ollama(run: &mut Run, job: &Job) -> anyhow::Result<()> {
         last["images"] = json!(images);
     }
     messages.push(last);
-    let tool_defs = function_defs(hub.as_deref(), !job.roots.is_empty());
+    let tool_defs = function_defs(hub.as_deref(), !job.roots.is_empty(), job.tool_budget);
     let agent = crate::net::streaming_agent(Duration::from_secs(5), Duration::from_secs(600));
     for _round in 0..12 {
         let mut body = json!({"model": job.model, "messages": messages, "stream": true});
@@ -1514,7 +1519,7 @@ fn run_ollama(run: &mut Run, job: &Job) -> anyhow::Result<()> {
 }
 
 /// The hub's tools (and the file tools) as function definitions for Ollama and OpenAI-style APIs.
-fn function_defs(hub: Option<&Hub>, fs: bool) -> Vec<Value> {
+fn function_defs(hub: Option<&Hub>, fs: bool, budget: usize) -> Vec<Value> {
     let mut defs: Vec<Value> = hub
         .map(|h| {
             h.tools
@@ -1529,10 +1534,13 @@ fn function_defs(hub: Option<&Hub>, fs: bool) -> Vec<Value> {
                 .collect()
         })
         .unwrap_or_default();
+    // The file tools go first: they are few and the model needs them to read what's attached.
     if fs {
-        defs.extend(fs_tool_defs());
+        let mut all = fs_tool_defs();
+        all.extend(defs);
+        defs = all;
     }
-    defs
+    crate::context::fit_tools(defs, budget)
 }
 
 /// Joins the pieces of streamed OpenAI tool calls (`delta.tool_calls[]`, keyed by `index`) into
@@ -1619,7 +1627,7 @@ fn run_openai(run: &mut Run, job: &Job) -> anyhow::Result<()> {
         );
         messages.push(json!({"role": "user", "content": parts}));
     }
-    let tool_defs = function_defs(hub.as_deref(), !job.roots.is_empty());
+    let tool_defs = function_defs(hub.as_deref(), !job.roots.is_empty(), job.tool_budget);
     let agent = crate::net::streaming_agent(Duration::from_secs(5), Duration::from_secs(900));
     for _round in 0..12 {
         let mut body = json!({"model": job.model, "messages": messages, "stream": true});
@@ -1810,7 +1818,24 @@ struct Fitted {
     history: Vec<(String, String)>,
     window: usize,
     used: usize,
+    /// From how many tokens the next message triggers a summary.
+    auto: usize,
     compact: Option<(String, usize)>,
+}
+
+/// The window of a local model, read from the server that runs it.
+fn local_window(kind: &str, model: &str) -> crate::context::Window {
+    use crate::context;
+    if kind == "ollama" {
+        context::ollama_window(model)
+    } else {
+        crate::llamacpp::find()
+            .map(|b| context::llamacpp_window(&b, model))
+            .unwrap_or(context::Window {
+                n: context::LOCAL_DEFAULT,
+                known: false,
+            })
+    }
 }
 
 /// A message as a local model reads it in the history.
@@ -1831,20 +1856,16 @@ fn fit_local(
     model: &str,
     prior: &Chat,
     latest: &Msg,
-    tool_tokens: usize,
-    build: &dyn Fn(&str, usize) -> String,
+    // The model's window and how many tokens its tool definitions take.
+    (win, tool_tokens): (crate::context::Window, usize),
+    build: &dyn Fn(&str, usize, usize) -> String,
 ) -> anyhow::Result<Fitted> {
     use crate::context::{self, tokens};
-    let window = if kind == "ollama" {
-        context::ollama_window(model)
-    } else {
-        crate::llamacpp::find()
-            .map(|b| context::llamacpp_window(&b, model))
-            .unwrap_or(context::LOCAL_DEFAULT)
-    };
-    // Room for the answer, and for the current artifacts in the prompt.
+    let window = win.n;
+    // Room for the answer, and for the current artifacts and the project's files in the prompt.
     let reserve = (window / 5).clamp(768, 8_192);
-    let art_budget = (window * 3 / 10).max(600);
+    let mut art_budget = (window / 4).max(600);
+    let mut know_budget = window / 4;
     let latest_t = tokens(&user_content(latest));
     let n = prior.messages.len();
     let mut summary = prior.summary.clone();
@@ -1853,20 +1874,27 @@ fn fit_local(
     } else {
         prior.summary_upto.min(n)
     };
-    let mut sys = build(&summary, art_budget);
+    let mut sys = build(&summary, art_budget, know_budget);
     let fixed = |sys: &str| tokens(sys) + tool_tokens + latest_t + reserve;
+    let auto = window - reserve;
     if fixed(&sys) > window {
-        let need = fixed(&build("", 600)) - reserve;
+        let bare = fixed(&build("", 0, 0));
+        let need = bare - reserve;
         if need > window {
             run.emit(
                 "usage",
-                &json!({"used": need, "window": window}).to_string(),
+                &json!({"used": need, "window": window, "auto": auto}).to_string(),
             );
-            anyhow::bail!(context::too_long(model, need, window));
+            anyhow::bail!(context::too_long(model, need, win, kind == "llamacpp"));
         }
-        // The summary or the artifacts are what's too big: keep them smaller.
-        summary = context::clip(&summary, 300);
-        sys = build(&summary, 600);
+        // The summary, the artifacts or the project's files are what's too big: share what's
+        // left between them, keeping a tenth of the window for the conversation.
+        let room = window.saturating_sub(bare + window / 10);
+        summary = context::clip(&summary, 300.min(room / 4));
+        let room = room.saturating_sub(tokens(&summary));
+        know_budget = know_budget.min(room * 3 / 5);
+        art_budget = art_budget.min(room - know_budget);
+        sys = build(&summary, art_budget, know_budget);
     }
     let usable = |m: &Msg| !m.error && !(m.text.trim().is_empty() && m.files.is_empty());
     let hist_of = |from: usize| -> Vec<(String, String)> {
@@ -1922,7 +1950,7 @@ fn fit_local(
         upto = keep_from;
         run.notice(context::notice(ok));
         compact = Some((summary.clone(), upto));
-        sys = build(&summary, art_budget);
+        sys = build(&summary, art_budget, know_budget);
         history = hist_of(upto);
         // Still too big (a huge last answer): drop from the oldest kept.
         let budget = window.saturating_sub(fixed(&sys));
@@ -1937,13 +1965,14 @@ fn fit_local(
     let used = fixed(&sys) - reserve + size(&history);
     run.emit(
         "usage",
-        &json!({"used": used, "window": window}).to_string(),
+        &json!({"used": used, "window": window, "auto": auto}).to_string(),
     );
     Ok(Fitted {
         system: sys,
         history,
         window,
         used,
+        auto,
         compact,
     })
 }
@@ -2172,7 +2201,7 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
         let (kind, name) = model.split_once(':').unwrap_or((model.as_str(), ""));
         let prompt = transcript(&prior, &latest);
         let mut compacted: Option<(String, usize)> = None;
-        let mut ctx_usage = (0usize, 0usize);
+        let mut ctx_usage = (0usize, 0usize, 0usize);
         let mut fit_error: Option<anyhow::Error> = None;
         let res = if !agent.is_empty() {
             run_opencue(&mut run, &agent, &prompt)
@@ -2236,11 +2265,12 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
                     .filter(|m| m.role == "assistant" && !m.error)
                     .map(|m| m.text.as_str()),
             );
-            let build = |summary: &str, art_budget: usize| {
+            let build = |summary: &str, art_budget: usize, know_budget: usize| {
                 crate::prompt::build(&crate::prompt::Ctx {
                     summary,
                     artifacts: &arts,
                     artifact_budget: art_budget,
+                    knowledge_budget: know_budget,
                     runner: kind,
                     model: name,
                     tools: &tools_on,
@@ -2259,20 +2289,34 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
             let local = matches!(kind, "ollama" | "llamacpp");
             let mut history = Vec::new();
             let mut num_ctx = 0;
+            let mut tool_budget = 0;
             let system = if local {
                 let fs = !roots.is_empty();
                 let hub = (!tools_on.is_empty()).then(|| cached_hub(&tools_on));
+                // The real window the server has the model loaded with (or will load it with).
+                let win = local_window(kind, name);
+                // Tool definitions get at most a quarter of it, so the conversation has room.
+                tool_budget = (win.n / 4).max(400);
                 let tool_tokens = crate::context::tokens(
-                    &serde_json::to_string(&function_defs(hub.as_deref(), fs)).unwrap_or_default(),
+                    &serde_json::to_string(&function_defs(hub.as_deref(), fs, tool_budget))
+                        .unwrap_or_default(),
                 );
-                match fit_local(&mut run, kind, name, &prior, &latest, tool_tokens, &build) {
+                match fit_local(
+                    &mut run,
+                    kind,
+                    name,
+                    &prior,
+                    &latest,
+                    (win, tool_tokens),
+                    &build,
+                ) {
                     Ok(f) => {
                         history = f.history;
                         num_ctx = f.window;
                         if let Some(cmp) = f.compact {
                             compacted = Some(cmp);
                         }
-                        ctx_usage = (f.used, f.window);
+                        ctx_usage = (f.used, f.window, f.auto);
                         f.system
                     }
                     Err(e) => {
@@ -2281,7 +2325,18 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
                     }
                 }
             } else {
-                build(&prior.summary, 30_000)
+                let sys = build(&prior.summary, 30_000, 34_000);
+                // Claude Code, Codex and Gemini keep their own context: only show how full it is.
+                let window = crate::context::cloud_window(kind, name);
+                if window > 0 {
+                    let used = crate::context::tokens(&sys) + crate::context::tokens(&prompt);
+                    run.emit(
+                        "usage",
+                        &json!({"used": used, "window": window, "auto": 0}).to_string(),
+                    );
+                    ctx_usage = (used, window, 0);
+                }
+                sys
             };
             let job = Job {
                 kind: kind.to_string(),
@@ -2295,6 +2350,7 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
                 roots,
                 history,
                 num_ctx,
+                tool_budget,
             };
             if let Some(e) = fit_error.take() {
                 Err(e)
@@ -2349,6 +2405,7 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
             if ctx_usage.1 > 0 {
                 saved.ctx_used = ctx_usage.0;
                 saved.ctx_window = ctx_usage.1;
+                saved.ctx_auto = ctx_usage.2;
             }
             saved.updated = now();
             save(&saved);

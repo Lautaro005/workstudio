@@ -390,7 +390,7 @@ export function ProjectPage({
               ))}
             </div>
           )}
-          <button className="btn sm ghost" onClick={addFiles} style={{ marginTop: 8 }}>
+          <button className="btn sm ghost side-foot" onClick={addFiles}>
             <Paperclip /> {t("Agregar archivos")}
           </button>
         </section>

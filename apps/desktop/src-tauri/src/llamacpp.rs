@@ -249,6 +249,85 @@ fn delete_at(base: &str, model: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+// ---------- the context a model was loaded with ----------
+
+/// `n_ctx` of `/props` (per request slot, which is what one chat can use).
+fn props_ctx(v: &Value) -> Option<usize> {
+    v["default_generation_settings"]["n_ctx"]
+        .as_u64()
+        .or(v["n_ctx"].as_u64())
+        .map(|n| n as usize)
+        .filter(|n| *n >= 512)
+}
+
+/// The context of a model in router mode from its `GET /models` entry: what it was loaded with
+/// (`memory.effective`), or the `-c`/`--ctx-size` of its preset or launch arguments.
+pub fn entry_ctx(m: &Value) -> Option<usize> {
+    if let Some(n) = m["memory"]["effective"]["n_ctx"].as_u64() {
+        return Some(n as usize);
+    }
+    let args = m["status"]["args"].as_array()?;
+    let mut it = args.iter().filter_map(|a| a.as_str());
+    while let Some(a) = it.next() {
+        let val = match a {
+            "-c" | "-ctx" | "--ctx-size" => it.next().map(str::to_string),
+            _ => a.strip_prefix("--ctx-size=").map(str::to_string),
+        };
+        if let Some(n) = val.and_then(|v| v.trim().parse::<usize>().ok()) {
+            // 0 means "the model's own maximum": only `/props` knows the number then.
+            if n > 0 {
+                return Some(n);
+            }
+        }
+    }
+    None
+}
+
+/// How much `model` can read at once, as the server has it loaded: the window the user gave it
+/// in the llama.cpp app (or with `-c`), never a guess. In router mode a model that isn't loaded
+/// is loaded first (the chat would load it right after anyway), so its real context can be read.
+/// `None` when the server doesn't say.
+pub fn context_window(base: &str, model: &str) -> Option<usize> {
+    let root = base.trim_end_matches('/');
+    let enc = crate::web::encode(model);
+    let props = |ms: u64| {
+        get_json(&format!("{root}/props?model={enc}&autoload=false"), ms)
+            .as_ref()
+            .and_then(props_ctx)
+    };
+    if let Some(n) = props(4_000) {
+        return Some(n);
+    }
+    let entry = get_json(&format!("{root}/models"), 3_000).and_then(|v| {
+        v["data"]
+            .as_array()?
+            .iter()
+            .find(|m| m["id"].as_str() == Some(model))
+            .cloned()
+    });
+    let Some(entry) = entry else {
+        // A server started with one model (no router): plain `/props`.
+        return get_json(&format!("{root}/props"), 4_000)
+            .as_ref()
+            .and_then(props_ctx);
+    };
+    let status = entry["status"]["value"]
+        .as_str()
+        .or_else(|| entry["status"].as_str())
+        .unwrap_or("unloaded");
+    if status != "loaded" {
+        // Load it the way the app would (its preset, its context), then ask.
+        let _ = post_at(root, "/models/load", json!({ "model": model }), 600_000);
+        for _ in 0..6 {
+            if let Some(n) = props(10_000) {
+                return Some(n);
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    }
+    entry_ctx(&entry)
+}
+
 // ---------- WorkStudio starts llama-server: address, MCP servers of the family ----------
 
 /// The catalog's llama.cpp entry (or an app the user added that runs `llama-server`).
@@ -540,6 +619,58 @@ mod tests {
             }
         });
         (base, log)
+    }
+
+    /// A router whose model is unloaded until `/models/load`, then loaded with `-c 32768`
+    /// (what the llama.cpp app was told): `/props` only answers for a loaded model.
+    #[test]
+    fn reads_the_context_the_model_was_loaded_with() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", l.local_addr().unwrap());
+        let loaded = Arc::new(Mutex::new(false));
+        let state = loaded.clone();
+        std::thread::spawn(move || {
+            for stream in l.incoming() {
+                let Ok(mut st) = stream else { break };
+                let mut buf = [0u8; 8192];
+                let n = st.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                let line = req.lines().next().unwrap_or("").to_string();
+                let on = *state.lock().unwrap();
+                let (code, body) = if line.starts_with("GET /props") {
+                    if on {
+                        (
+                            200,
+                            r#"{"default_generation_settings":{"n_ctx":32768}}"#.to_string(),
+                        )
+                    } else {
+                        (400, r#"{"error":"model is not loaded"}"#.to_string())
+                    }
+                } else if line.starts_with("GET /models") {
+                    let st = if on { "loaded" } else { "unloaded" };
+                    (
+                        200,
+                        format!(
+                            r#"{{"data":[{{"id":"nvidia/Nemotron:Q4_K_M","status":{{"value":"{st}","args":[]}}}}]}}"#
+                        ),
+                    )
+                } else if line.starts_with("POST /models/load") {
+                    *state.lock().unwrap() = true;
+                    (200, r#"{"success":true}"#.to_string())
+                } else {
+                    (404, "{}".to_string())
+                };
+                let _ = write!(
+                    st,
+                    "HTTP/1.1 {code} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        assert_eq!(context_window(&base, "nvidia/Nemotron:Q4_K_M"), Some(32768));
+        assert!(*loaded.lock().unwrap());
+        // Loaded now: answered straight from /props.
+        assert_eq!(context_window(&base, "nvidia/Nemotron:Q4_K_M"), Some(32768));
     }
 
     #[test]

@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
@@ -30,59 +30,124 @@ fn cache() -> &'static Mutex<HashMap<String, usize>> {
     C.get_or_init(Default::default)
 }
 
+/// What a running server said, for a short while: the user can reload a model with another
+/// context in the llama.cpp app (or Ollama's) and the next message should see it.
+fn recent() -> &'static Mutex<HashMap<String, (Instant, usize)>> {
+    static C: OnceLock<Mutex<HashMap<String, (Instant, usize)>>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+const RECENT: Duration = Duration::from_secs(30);
+
 fn quick() -> ureq::Agent {
     crate::net::agent(Duration::from_secs(2), Duration::from_secs(4))
 }
 
-/// The context to run an Ollama model with: its own maximum (from `/api/show`), capped at
-/// [`OLLAMA_CTX`]. Remembered per model.
-pub fn ollama_window(model: &str) -> usize {
+/// The window a local model reads with, and whether it came from the server (`known`) or is
+/// [`LOCAL_DEFAULT`] because the server didn't say.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Window {
+    pub n: usize,
+    pub known: bool,
+}
+
+/// An Ollama model's own maximum (`/api/show`), remembered per model.
+fn ollama_max(model: &str) -> Option<usize> {
     let key = format!("ollama|{model}");
     if let Some(n) = cache().lock().unwrap().get(&key) {
-        return *n;
+        return Some(*n);
     }
     let max = quick()
         .post("http://127.0.0.1:11434/api/show")
         .send_json(json!({ "model": model }))
         .ok()
         .and_then(|mut r| r.body_mut().read_json::<Value>().ok())
-        .and_then(|v| {
-            v["model_info"].as_object().and_then(|o| {
-                o.iter().find_map(|(k, v)| {
-                    k.ends_with(".context_length")
-                        .then(|| v.as_u64().map(|n| n as usize))
-                        .flatten()
-                })
-            })
-        });
-    let n = max.unwrap_or(OLLAMA_CTX).clamp(2_048, OLLAMA_CTX);
-    if max.is_some() {
-        cache().lock().unwrap().insert(key, n);
-    }
-    n
+        .and_then(|v| show_max(&v))?;
+    cache().lock().unwrap().insert(key, max);
+    Some(max)
 }
 
-/// The window of a llama-server: `/props` (`?model=` in router mode).
-pub fn llamacpp_window(base: &str, model: &str) -> usize {
-    let key = format!("llamacpp|{base}|{model}");
-    if let Some(n) = cache().lock().unwrap().get(&key) {
-        return *n;
-    }
-    let get = |url: String| -> Option<usize> {
-        let v: Value = quick().get(&url).call().ok()?.body_mut().read_json().ok()?;
-        v["default_generation_settings"]["n_ctx"]
-            .as_u64()
-            .or(v["n_ctx"].as_u64())
-            .map(|n| n as usize)
+fn show_max(v: &Value) -> Option<usize> {
+    v["model_info"].as_object().and_then(|o| {
+        o.iter().find_map(|(k, v)| {
+            k.ends_with(".context_length")
+                .then(|| v.as_u64().map(|n| n as usize))
+                .flatten()
+        })
+    })
+}
+
+/// The context Ollama already has `model` loaded with (`/api/ps`), e.g. what the user set in the
+/// Ollama app.
+fn ollama_loaded(model: &str) -> Option<usize> {
+    let v: Value = quick()
+        .get("http://127.0.0.1:11434/api/ps")
+        .call()
+        .ok()?
+        .body_mut()
+        .read_json()
+        .ok()?;
+    ps_ctx(&v, model)
+}
+
+fn ps_ctx(v: &Value, model: &str) -> Option<usize> {
+    let same = |n: &str| n == model || n == format!("{model}:latest");
+    v["models"].as_array()?.iter().find_map(|m| {
+        let name = m["name"].as_str().or(m["model"].as_str())?;
+        same(name)
+            .then(|| m["context_length"].as_u64().map(|n| n as usize))
+            .flatten()
+    })
+}
+
+/// The context to run an Ollama model with. If it is already loaded with more than
+/// [`OLLAMA_CTX`] (the user gave it more in the Ollama app), that; otherwise its own maximum
+/// capped at [`OLLAMA_CTX`]. It is sent as `num_ctx`, so this is what the model really reads.
+pub fn ollama_window(model: &str) -> Window {
+    let max = ollama_max(model);
+    let want = max.unwrap_or(OLLAMA_CTX).clamp(2_048, OLLAMA_CTX);
+    let n = match ollama_loaded(model) {
+        Some(l) if l > want => l.min(max.unwrap_or(l)),
+        _ => want,
     };
-    let root = base.trim_end_matches('/');
-    let found = get(format!("{root}/props?model={}", crate::web::encode(model)))
-        .or_else(|| get(format!("{root}/props")))
-        .filter(|n| *n >= 1_024);
-    if let Some(n) = found {
-        cache().lock().unwrap().insert(key, n);
+    Window {
+        n,
+        known: max.is_some(),
     }
-    found.unwrap_or(LOCAL_DEFAULT)
+}
+
+/// The window llama-server has `model` loaded with (what the llama.cpp app was told), see
+/// [`crate::llamacpp::context_window`].
+pub fn llamacpp_window(base: &str, model: &str) -> Window {
+    let key = format!("llamacpp|{base}|{model}");
+    if let Some((at, n)) = recent().lock().unwrap().get(&key) {
+        if at.elapsed() < RECENT {
+            return Window { n: *n, known: true };
+        }
+    }
+    match crate::llamacpp::context_window(base, model) {
+        Some(n) => {
+            recent().lock().unwrap().insert(key, (Instant::now(), n));
+            Window { n, known: true }
+        }
+        None => Window {
+            n: LOCAL_DEFAULT,
+            known: false,
+        },
+    }
+}
+
+/// How much the models behind the CLIs read at once (they keep their own context; WorkStudio only
+/// shows how full it is). Claude: 200k (1M for the `[1m]` models); Codex (GPT-5): 272k of input;
+/// Gemini: 1M.
+pub fn cloud_window(kind: &str, model: &str) -> usize {
+    let m = model.to_lowercase();
+    match kind {
+        "claude" if m.contains("[1m]") || m.ends_with("-1m") => 1_000_000,
+        "claude" => 200_000,
+        "codex" => 272_000,
+        "gemini" => 1_048_576,
+        _ => 0,
+    }
 }
 
 /// The words for "thousand tokens", rounded: 16384 → "16".
@@ -113,13 +178,29 @@ pub fn notice(ok: bool) -> &'static str {
     }
 }
 
-/// The explanation for a message that doesn't fit even alone.
-pub fn too_long(model: &str, need: usize, window: usize) -> String {
-    if crate::settings::english() {
-        format!("This message is too long for {model}: it needs about {}k tokens and the model can read about {}k at a time. Shorten it, split it into parts, attach fewer or smaller files, or pick a model with a larger context.", k(need), k(window))
+/// The explanation for a message that doesn't fit even alone. `known` says whether the window
+/// came from the server; `llama` adds how to give the model more context.
+pub fn too_long(model: &str, need: usize, window: Window, llama: bool) -> String {
+    let en = crate::settings::english();
+    let mut s = if en {
+        format!("This message is too long for {model}: it needs about {}k tokens and the model can read about {}k at a time. Shorten it, split it into parts, attach fewer or smaller files, or pick a model with a larger context.", k(need), k(window.n))
     } else {
-        format!("Este mensaje es demasiado largo para {model}: necesita unos {} mil tokens y el modelo puede leer unos {} mil de una vez. Acortalo, dividilo en partes, adjuntá menos archivos o más chicos, o elegí un modelo con más contexto.", k(need), k(window))
+        format!("Este mensaje es demasiado largo para {model}: necesita unos {} mil tokens y el modelo puede leer unos {} mil de una vez. Acortalo, dividilo en partes, adjuntá menos archivos o más chicos, o elegí un modelo con más contexto.", k(need), k(window.n))
+    };
+    if !window.known {
+        s.push_str(if en {
+            " (WorkStudio couldn't read this model's context from the server, so it assumed a small one: check that it is running.)"
+        } else {
+            " (WorkStudio no pudo leer el contexto de este modelo en el servidor y supuso uno chico: fijate que esté corriendo.)"
+        });
+    } else if llama {
+        s.push_str(if en {
+            " In the llama.cpp app you can load the model with a larger context (-c)."
+        } else {
+            " En la app de llama.cpp podés cargar el modelo con más contexto (-c)."
+        });
     }
+    s
 }
 
 /// Cuts `s` to about `max_tokens`, keeping the start.
@@ -134,6 +215,57 @@ pub fn clip(s: &str, max_tokens: usize) -> String {
     out
 }
 
+/// Keeps the tool definitions (OpenAI `tools`) of a local model within `budget` tokens, so a
+/// small window still has room for the conversation: first the descriptions get shorter (their
+/// first sentence), then the tools that come through another app's connections
+/// (`brain__gmail__…`) go, then the last ones.
+pub fn fit_tools(mut defs: Vec<Value>, budget: usize) -> Vec<Value> {
+    let size = |d: &[Value]| tokens(&serde_json::to_string(d).unwrap_or_default());
+    if budget == 0 || size(&defs) <= budget {
+        return defs;
+    }
+    for d in defs.iter_mut() {
+        let f = &mut d["function"];
+        if let Some(desc) = f["description"].as_str() {
+            f["description"] = Value::String(first_sentence(desc, 160));
+        }
+        if let Some(props) = f["parameters"]["properties"].as_object_mut() {
+            for p in props.values_mut() {
+                if let Some(desc) = p["description"].as_str() {
+                    p["description"] = Value::String(first_sentence(desc, 80));
+                }
+            }
+        }
+    }
+    if size(&defs) <= budget {
+        return defs;
+    }
+    let proxied = |d: &Value| {
+        d["function"]["name"]
+            .as_str()
+            .unwrap_or("")
+            .matches("__")
+            .count()
+            > 1
+    };
+    defs.retain(|d| !proxied(d));
+    while size(&defs) > budget && !defs.is_empty() {
+        defs.pop();
+    }
+    defs
+}
+
+fn first_sentence(s: &str, max: usize) -> String {
+    let s = s.trim();
+    let cut = s
+        .find(". ")
+        .map(|i| i + 1)
+        .or_else(|| s.find('\n'))
+        .unwrap_or(s.len());
+    let t: String = s[..cut].chars().take(max).collect();
+    t.trim().to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -146,5 +278,43 @@ mod tests {
         assert_eq!(k(16_384), "16");
         assert_eq!(k(8_192), "8.2");
         assert!(clip(&"x".repeat(1000), 10).chars().count() < 60);
+    }
+
+    #[test]
+    fn reads_the_window_servers_report() {
+        let ps = json!({"models": [{"name": "qwen3:latest", "context_length": 32768}]});
+        assert_eq!(ps_ctx(&ps, "qwen3"), Some(32768));
+        assert_eq!(ps_ctx(&ps, "llama3.2"), None);
+        let show =
+            json!({"model_info": {"general.architecture": "qwen3", "qwen3.context_length": 40960}});
+        assert_eq!(show_max(&show), Some(40960));
+        let loaded = json!({"id": "a/b:Q4", "status": {"value": "loaded", "args": ["llama-server", "-c", "32768"]}});
+        assert_eq!(crate::llamacpp::entry_ctx(&loaded), Some(32768));
+        let eff = json!({"memory": {"effective": {"n_ctx": 65536}}, "status": {"value": "loaded", "args": ["llama-server", "--ctx-size", "0"]}});
+        assert_eq!(crate::llamacpp::entry_ctx(&eff), Some(65536));
+        let zero = json!({"status": {"value": "unloaded", "args": ["--ctx-size=0"]}});
+        assert_eq!(crate::llamacpp::entry_ctx(&zero), None);
+        assert_eq!(cloud_window("claude", "sonnet"), 200_000);
+        assert_eq!(cloud_window("claude", "opus[1m]"), 1_000_000);
+        assert_eq!(cloud_window("ollama", "x"), 0);
+    }
+
+    #[test]
+    fn tools_fit_a_small_window() {
+        let tool = |name: &str| json!({"type": "function", "function": {"name": name, "description": format!("{}. {}", "Does a thing", "More words here. ".repeat(60)), "parameters": {"type": "object", "properties": {"q": {"type": "string", "description": "The query. ".repeat(20)}}}}});
+        let defs: Vec<Value> = (0..30)
+            .map(|i| tool(&format!("brain__t{i}")))
+            .chain((0..30).map(|i| tool(&format!("brain__gmail__t{i}"))))
+            .collect();
+        let all = tokens(&serde_json::to_string(&defs).unwrap());
+        assert_eq!(fit_tools(defs.clone(), all + 10).len(), 60);
+        let short = fit_tools(defs.clone(), all / 3);
+        assert!(tokens(&serde_json::to_string(&short).unwrap()) <= all / 3);
+        assert_eq!(short[0]["function"]["description"], "Does a thing.");
+        let tight = fit_tools(defs, 600);
+        assert!(!tight.is_empty());
+        assert!(tight
+            .iter()
+            .all(|d| !d["function"]["name"].as_str().unwrap().contains("gmail")));
     }
 }

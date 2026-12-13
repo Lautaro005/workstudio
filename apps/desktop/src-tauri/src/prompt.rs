@@ -45,6 +45,9 @@ pub struct Ctx<'a> {
     pub artifacts: &'a [crate::artifacts::Current],
     /// How many tokens the artifacts may take in the prompt.
     pub artifact_budget: usize,
+    /// About how many tokens the project's knowledge files may take (local models have small
+    /// windows; the files can still be read with the file tools when the folder is shared).
+    pub knowledge_budget: usize,
 }
 
 /// One section of the prompt. Sections render in ascending order; empty ones disappear.
@@ -305,7 +308,7 @@ fn project_section(c: &Ctx) -> String {
     }
     if !c.knowledge.is_empty() {
         s.push_str("\n\nProject knowledge — files the user added to the project. Use them as reference and say which file you used:\n");
-        let mut budget = 120_000usize;
+        let mut budget = c.knowledge_budget.saturating_mul(7) / 2;
         for (name, text) in c.knowledge {
             if budget == 0 {
                 s.push_str(&format!(
@@ -315,8 +318,13 @@ fn project_section(c: &Ctx) -> String {
             }
             let t: String = text.chars().take(budget).collect();
             budget = budget.saturating_sub(t.chars().count());
+            let cut = if t.chars().count() < text.chars().count() {
+                "\n[… the rest of this file didn't fit in what you can read at once]"
+            } else {
+                ""
+            };
             s.push_str(&format!(
-                "\n<document name=\"{name}\">\n{}\n</document>\n",
+                "\n<document name=\"{name}\">\n{}{cut}\n</document>\n",
                 t.trim()
             ));
         }
@@ -481,6 +489,7 @@ mod tests {
             summary: "",
             artifacts: &[],
             artifact_budget: 1000,
+            knowledge_budget: 30_000,
         }
     }
 

@@ -2,10 +2,10 @@
 // in chips above the text; "+" adds files, a folder, skills or an OpenCue agent; "/" picks a skill
 // and "@" an agent as you type; the pills turn brain, Lumina and the web on; the model sits on
 // the right next to Send.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { ArrowUp, AtSign, Bot, Brain, Check, ChevronDown, ChevronRight, Folder, FolderPlus, Globe, Lock, Notebook, Paperclip, Pencil, Plus, Square, Zap, Settings as Gear, Mic, Waveform } from "../icons";
-import { call, inTauri, type Attachment, type ChatModel, type OpenCueAgent, type Skill } from "../../lib/api";
+import { call, inTauri, type Attachment, type ChatModel, type OpenCueAgent, type Skill, type Usage } from "../../lib/api";
 import { useLang, useT } from "../../lib/i18n";
 import { speechErrorHint, speechLang, useSpeech } from "../../lib/speech";
 import { useStore } from "../../lib/store";
@@ -31,26 +31,80 @@ export function PillIcon({ p, size = 15 }: { p: Pill; size?: number }) {
   return <I size={size} />;
 }
 
-/** How full the model's context is; when it fills up, the earlier messages get summarized. */
-export function ContextMeter({ used, window }: { used: number; window: number }) {
+/** Tokens in short: 12345 → "12k", 8192 → "8.2k", 1048576 → "1M". */
+export const kTokens = (n: number) => (n >= 1_000_000 ? +(n / 1_000_000).toFixed(1) + "M" : n >= 10_000 ? Math.round(n / 1000) + "k" : (n / 1000).toFixed(1) + "k");
+
+/** How full the model's context is. Hovering (or focusing) it shows used / total and when the
+ * conversation gets summarized (autocompact). */
+export function ContextMeter({ used, window, auto }: { used: number; window: number; auto?: number }) {
   const t = useT();
   const pct = Math.max(0, Math.min(1, used / Math.max(1, window)));
   const r = 6.5;
   const c = 2 * Math.PI * r;
-  const k = (n: number) => (n >= 10000 ? Math.round(n / 1000) + "k" : (n / 1000).toFixed(1) + "k");
+  // Older chats saved no threshold: a local model's is the window minus the room for the answer.
+  const at = auto ?? window - Math.min(8192, Math.max(768, Math.floor(window / 5)));
   const level = pct > 0.85 ? "high" : pct > 0.6 ? "mid" : "low";
-  const tip = t("Contexto usado: {u} de {w} tokens ({p}%). Cuando se llena, resumo los mensajes anteriores para seguir.", { u: k(used), w: k(window), p: Math.round(pct * 100) });
+  const atPct = Math.round((at / Math.max(1, window)) * 100);
+  const label = t("Contexto: {u} de {w} tokens ({p}%)", { u: kTokens(used), w: kTokens(window), p: Math.round(pct * 100) });
   return (
-    <span className={`ctx-meter ${level}`} title={tip} aria-label={tip} role="img">
+    <span className={`ctx-meter ${level}`} tabIndex={0} aria-label={label} role="img">
       <svg width="18" height="18" viewBox="0 0 16 16">
         <circle cx="8" cy="8" r={r} className="ctx-meter-track" />
         <circle cx="8" cy="8" r={r} className="ctx-meter-fill" strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 8 8)" />
       </svg>
+      <span className="ctx-pop" role="tooltip">
+        <span className="ctx-pop-title">{t("Ventana de contexto")}</span>
+        <span className="ctx-pop-nums">
+          <b>{used.toLocaleString()}</b> / {window.toLocaleString()} <span className="muted">tokens</span>
+          <span className="ctx-pop-pct">{Math.round(pct * 100)}%</span>
+        </span>
+        <span className="ctx-pop-bar">
+          <span className={`ctx-pop-fill ${level}`} style={{ width: `${pct * 100}%` }} />
+          {at > 0 && <span className="ctx-pop-mark" style={{ left: `${atPct}%` }} />}
+        </span>
+        <span className="ctx-pop-info">
+          {at > 0
+            ? t("Autocompact: al pasar {a} tokens ({ap}%) resumo los mensajes más viejos para seguir; lo reciente y los artefactos quedan enteros. El resto queda libre para la respuesta.", { a: kTokens(at), ap: atPct })
+            : t("Este modelo maneja su propio contexto: WorkStudio no resume la conversación. En chats muy largos le manda la parte más reciente.")}
+        </span>
+      </span>
     </span>
   );
 }
 
 const baseName = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
+
+/** Where a menu opened from `btn` goes: fixed on the screen (so no scrolling box or floating
+ * window clips it or grows a scrollbar), on the side with more room (`up` only breaks a tie) and
+ * never taller than that room. Follows the button when the page scrolls or the window resizes. */
+export function useMenuPlace(open: boolean, btn: React.RefObject<HTMLElement | null>, up = true, width = 300): React.CSSProperties | undefined {
+  const [style, setStyle] = useState<React.CSSProperties>();
+  useLayoutEffect(() => {
+    if (!open) return setStyle(undefined);
+    const calc = () => {
+      const r = btn.current?.getBoundingClientRect();
+      if (!r) return;
+      const gap = 6;
+      const margin = 10;
+      const below = window.innerHeight - r.bottom - gap - margin;
+      const above = r.top - gap - margin;
+      const goUp = up ? above >= 380 || above > below : below < 380 && above > below;
+      const room = Math.max(140, goUp ? above : below);
+      const w = Math.min(width, window.innerWidth - 2 * margin);
+      // Right-aligned with the button when it is on the right half, else left-aligned.
+      const left = r.left + r.width / 2 > window.innerWidth / 2 ? Math.max(margin, r.right - w) : Math.min(r.left, window.innerWidth - w - margin);
+      setStyle({ position: "fixed", left, width: w, right: "auto", maxHeight: Math.min(460, room), ...(goUp ? { bottom: window.innerHeight - r.top + gap, top: "auto" } : { top: r.bottom + gap, bottom: "auto" }) });
+    };
+    calc();
+    window.addEventListener("resize", calc);
+    window.addEventListener("scroll", calc, true);
+    return () => {
+      window.removeEventListener("resize", calc);
+      window.removeEventListener("scroll", calc, true);
+    };
+  }, [open, btn, up, width]);
+  return style;
+}
 
 export function ModelPicker({ models, value, onChange, loading, up = true }: { models: ChatModel[]; value: string; onChange: (id: string) => void; loading: boolean; up?: boolean }) {
   const pop = usePopover();
@@ -58,15 +112,17 @@ export function ModelPicker({ models, value, onChange, loading, up = true }: { m
   const cur = models.find((m) => m.id === value);
   const groups = [...new Set(models.map((m) => m.group))];
   const look = GROUP_LOOK[cur?.group ?? ""] ?? ["box", "ink"];
+  const btn = useRef<HTMLButtonElement>(null);
+  const place = useMenuPlace(pop.open, btn, up);
   return (
     <div ref={pop.ref} style={{ position: "relative" }}>
-      <button type="button" className="model-btn" onClick={() => pop.setOpen(!pop.open)} aria-haspopup="listbox" aria-expanded={pop.open}>
+      <button ref={btn} type="button" className="model-btn" onClick={() => pop.setOpen(!pop.open)} aria-haspopup="listbox" aria-expanded={pop.open}>
         {cur ? <Glyph icon={look[0]} color={look[1]} className="xs" /> : <Bot size={15} />}
         <span>{cur ? (cur.group === "OpenCue" ? t("Agente {name}", { name: cur.name }) : cur.name) : loading ? t("Buscando modelos…") : t("Elegí un modelo")}</span>
         <ChevronDown size={14} />
       </button>
       {pop.open && (
-        <div className={`popover menu model-menu ${up ? "" : "down"}`} role="listbox">
+        <div className="popover menu model-menu" role="listbox" style={place}>
           {models.length === 0 && <div className="menu-label">{loading ? t("Buscando modelos…") : t("No encontré modelos. Instalá Claude Code, Codex, Gemini u Ollama.")}</div>}
           {groups.map((g) => (
             <div key={g}>
@@ -135,7 +191,7 @@ export function Composer({
   placeholder?: string;
   autoFocus?: boolean;
   hint?: string;
-  usage?: { used: number; window: number } | null;
+  usage?: Usage | null;
 }) {
   const t = useT();
   const toast = useStore((s) => s.toast);
@@ -473,7 +529,7 @@ export function Composer({
               ))}
           </div>
           <span className="spacer" />
-          {usage && usage.window > 0 && !draft.agent && <ContextMeter used={usage.used} window={usage.window} />}
+          {usage && usage.window > 0 && !draft.agent && <ContextMeter used={usage.used} window={usage.window} auto={usage.auto} />}
           {!draft.agent && <ModelPicker models={models} value={model} onChange={onModel} loading={loadingModels} />}
           {!running && (
             <button type="button" className={`tool-btn mic ${speech.listening ? "on" : ""}`} onClick={toggleMic} aria-pressed={speech.listening} title={speech.listening ? t("Dejar de dictar") : speech.supported ? t("Dictar con el micrófono (reconocimiento de voz del sistema)") : t("Dictar con el micrófono (no disponible en esta ventana)")} aria-label={t("Dictar")}>

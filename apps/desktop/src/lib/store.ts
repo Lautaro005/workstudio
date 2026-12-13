@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { tt } from "./i18n";
-import { call, isWindows, on, type AppDef, type AppInfo, type AppStatus, type CliDef, type LaunchInfo, type Note, type Settings, type UpdateInfo } from "./api";
+import { call, isWindows, on, type AppDef, type AppInfo, type AppStatus, type CliDef, type LaunchInfo, type Note, type Settings, type UpdateInfo, type Usage } from "./api";
 
 export type Pane = {
   id: string;
@@ -22,7 +22,7 @@ export type Toast = { id: number; kind: "info" | "success" | "error"; text: stri
 
 /** A chat answer while it streams in. */
 export type LiveTool = { name: string; detail?: string; done: boolean; ok?: boolean };
-export type Live = { text: string; thinking: string; tools: LiveTool[]; running: boolean; error?: boolean; notice?: string; usage?: { used: number; window: number } };
+export type Live = { text: string; thinking: string; tools: LiveTool[]; running: boolean; error?: boolean; notice?: string; usage?: Usage };
 
 export const MAX_PANES = 6;
 
@@ -190,7 +190,7 @@ export const useStore = create<State>((set, get) => ({
         } else if (ev.kind === "notice") next = { ...cur, notice: ev.text };
         else if (ev.kind === "usage") {
           try {
-            const u = JSON.parse(ev.text) as { used: number; window: number };
+            const u = JSON.parse(ev.text) as Usage;
             next = { ...cur, usage: u };
           } catch {
             /* ignore */

@@ -195,7 +195,11 @@ export type Chat = {
   summary_upto?: number;
   ctx_used?: number;
   ctx_window?: number;
+  ctx_auto?: number;
 };
+/** How full a model's context is, in tokens. `auto`: from how many tokens the conversation gets
+ * summarized (local models); 0 = never (Claude Code, Codex and Gemini keep their own context). */
+export type Usage = { used: number; window: number; auto?: number };
 export type IndexedArtifact = { chat: string; chat_title: string; project: string; updated: number; id: string; kind: string; title: string; language: string; versions: number; size: number; preview: string };
 export type ChatSummary = { id: string; title: string; updated: number; model: string; project?: string };
 export type Project = {

@@ -611,7 +611,10 @@ export const EN: Record<string, string> = {
   "brain, Lumina, OpenBlocks y OpenCue. Apagado, la otra IA solo recibe los servidores que agregaste vos.": "brain, Lumina, OpenBlocks and OpenCue. Off, the other AI only gets the servers you added.",
   "¿Seguro? La URL anterior deja de andar": "Sure? The old URL stops working",
   // 0.1.8: composer, autocompact, artifacts, projects
-  "Contexto usado: {u} de {w} tokens ({p}%). Cuando se llena, resumo los mensajes anteriores para seguir.": "Context used: {u} of {w} tokens ({p}%). When it fills up, I summarize the earlier messages to keep going.",
+  "Contexto: {u} de {w} tokens ({p}%)": "Context: {u} of {w} tokens ({p}%)",
+  "Ventana de contexto": "Context window",
+  "Autocompact: al pasar {a} tokens ({ap}%) resumo los mensajes más viejos para seguir; lo reciente y los artefactos quedan enteros. El resto queda libre para la respuesta.": "Autocompact: past {a} tokens ({ap}%) I summarize the oldest messages to keep going; recent ones and artifacts stay whole. The rest is kept free for the answer.",
+  "Este modelo maneja su propio contexto: WorkStudio no resume la conversación. En chats muy largos le manda la parte más reciente.": "This model keeps its own context: WorkStudio doesn't summarize the conversation. In very long chats it sends the most recent part.",
   "Escribí un mensaje… (/ skills, @ agentes)": "Write a message… (/ skills, @ agents)",
   "Agregar y herramientas": "Add and tools",
   "Archivos, carpeta, skills, agentes y herramientas": "Files, folder, skills, agents and tools",

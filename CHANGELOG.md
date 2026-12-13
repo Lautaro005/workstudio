@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.9 — 2026-12-13
+
+- **Local models use their real context.** WorkStudio reads the context a llama.cpp model is loaded with (the one you
+  set in the llama.cpp app or with `-c`): `/props` with the API key when there is one, the model's entry in `/models`,
+  and when the model isn't loaded yet it loads it first (the chat would do it anyway) and reads it. Before, a model
+  that wasn't loaded, or a server with a key, fell back to 8k and long messages failed with "too long". With Ollama,
+  a model already loaded with more context (from the Ollama app) keeps it; otherwise up to 16k as before. If the
+  server still doesn't say, the error explains that the window was a guess.
+- **Room for the conversation in small windows**: the tool definitions take at most a quarter of the window (shorter
+  descriptions first, then the tools of brain's own connections), and the project's files and artifacts share what's
+  left instead of a fixed 120k characters. A cut file says so to the model.
+- **Context ring**: hovering it (or focusing it) shows used / total tokens, a bar with the mark where autocompact
+  starts, and what happens then. Claude Code, Codex and Gemini also get the ring, with their window (200k or 1M for
+  Claude, 272k for Codex, 1M for Gemini).
+- **Model picker**: it opens toward the side with room and never taller than that room, so in a project (box at the
+  top) it opens downward and every model is visible. In the new-project window it floats above the window instead of
+  making it scroll.
+- **Project page**: the three cards (Instructions, Knowledge, Folder and skills) are the same height when they sit in
+  a row.
+
 ## 0.1.8 — 2026-12-10
 
 - **Chat input like OpenBlocks', cleaner.** One row under the text: **+** (files and photos, working folder, skills,

@@ -32,7 +32,7 @@ portable-pty = "0.9"
 base64 = "0.23"
 ureq = { version = "3", features = ["json"] }
 dirs = "7"
-toml_edit = "0.22"
+toml_edit = "0.25"
 anyhow = "1"
 getrandom = "0.3"
 which = "8"

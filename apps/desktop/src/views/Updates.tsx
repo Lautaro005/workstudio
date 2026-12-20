@@ -10,6 +10,8 @@ import { useT } from "../lib/i18n";
 import { Markdown } from "../components/Markdown";
 
 /** WorkStudio's own update (signed bundle from the GitHub release). */
+const VIA: Record<string, string> = { brew: "Homebrew", npm: "npm", native: "Instalador oficial", winget: "WinGet", apt: "apt", dnf: "dnf", apk: "apk" };
+
 export function useSelfUpdate() {
   const [state, setState] = useState<{ status: "idle" | "checking" | "none" | "available" | "downloading" | "ready" | "error"; update?: Update; progress?: number; error?: string }>({ status: "idle" });
   const look = async () => {
@@ -77,6 +79,12 @@ export function Updates() {
               <>
                 · <b>{t("al día")}</b>
               </>
+            )}
+            {u.installed && u.via && (
+              <span className="chip" title={t("WorkStudio lo compara con lo que este método puede instalar y lo actualiza con: {cmd}", { cmd: u.command })}>
+                {t(VIA[u.via] ?? u.via)}
+                {u.channel && ` · ${t(u.channel === "stable" ? "estable" : "última")}`}
+              </span>
             )}
           </div>
           {u.available && u.notes && (

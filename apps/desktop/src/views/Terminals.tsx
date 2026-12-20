@@ -254,7 +254,8 @@ function CliDrawer({ onClose, statuses, reload, loading }: { onClose: () => void
           const s = statuses.find((x) => x.id === c.id);
           const u = updates.find((x) => x.id === c.id || x.id === c.app);
           const look = termLook(c.id.replace("-cli", ""));
-          const cmd = s?.installed ? here(c.update) : here(c.install);
+          // The update check knows how the CLI was installed (Homebrew, npm…) and its own command.
+          const cmd = s?.installed ? (u?.kind === "cli" && u.command ? u.command : here(c.update)) : here(c.install);
           return (
             <div key={c.id} className="cli-row">
               <Glyph icon={look.icon} color={look.color} />

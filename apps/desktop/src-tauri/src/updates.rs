@@ -29,6 +29,10 @@ pub struct UpdateInfo {
     pub published: String,
     pub command: String,
     pub installed: bool,
+    /// How the CLI was installed ("brew", "npm", "native", "winget", "apt", "dnf", "apk"; "" =
+    /// unknown) and the release channel it follows ("stable" | "latest"), when WorkStudio knows.
+    pub via: String,
+    pub channel: String,
 }
 
 type Cache = Mutex<HashMap<String, (Instant, Option<Release>)>>;
@@ -117,6 +121,187 @@ pub fn npm_latest(pkg: &str, force: bool) -> Option<String> {
     res
 }
 
+/// One npm dist-tag (`latest`, `stable`…) of a package. Claude Code publishes both channels there.
+pub fn npm_tag(pkg: &str, tag: &str, force: bool) -> Option<String> {
+    if tag == "latest" {
+        return npm_latest(pkg, force);
+    }
+    cached(&format!("npm:{pkg}@{tag}"), force, || {
+        agent()
+            .get(&format!(
+                "https://registry.npmjs.org/-/package/{pkg}/dist-tags"
+            ))
+            .call()
+            .ok()
+            .and_then(|mut r| r.body_mut().read_json::<serde_json::Value>().ok())
+            .and_then(|v| v.get(tag).and_then(|x| x.as_str()).map(String::from))
+    })
+}
+
+/// The version a Homebrew cask installs today (what `brew upgrade` would bring).
+pub fn brew_cask_version(token: &str, force: bool) -> Option<String> {
+    cached(&format!("brew:{token}"), force, || {
+        agent()
+            .get(&format!("https://formulae.brew.sh/api/cask/{token}.json"))
+            .call()
+            .ok()
+            .and_then(|mut r| r.body_mut().read_json::<serde_json::Value>().ok())
+            .and_then(|v| v.get("version").and_then(|x| x.as_str()).map(String::from))
+            // "2.1.352,abc…" → "2.1.352"
+            .map(|v| v.split(',').next().unwrap_or("").to_string())
+            .filter(|v| !v.is_empty())
+    })
+}
+
+fn cached(key: &str, force: bool, fetch: impl FnOnce() -> Option<String>) -> Option<String> {
+    if !force {
+        if let Some((t, r)) = cache().lock().unwrap().get(key) {
+            if t.elapsed() < Duration::from_secs(1800) {
+                return r.as_ref().map(|r| r.tag.clone());
+            }
+        }
+    }
+    let res = fetch();
+    cache().lock().unwrap().insert(
+        key.to_string(),
+        (
+            Instant::now(),
+            res.clone().map(|t| Release {
+                tag: t,
+                ..Default::default()
+            }),
+        ),
+    );
+    res
+}
+
+/// How Claude Code is installed, worked out from where the `claude` command really lives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Install {
+    pub via: &'static str,
+    pub channel: &'static str,
+    /// The command that updates this install (each method has its own; `claude update` can't
+    /// update a Homebrew or WinGet install).
+    pub command: String,
+}
+
+/// `path` is the resolved path of `claude` (symlinks followed); `native_channel` is
+/// `autoUpdatesChannel` from `~/.claude/settings.json` and `repo` the Linux package repository
+/// lines, both only used when they apply.
+pub fn claude_install(path: &str, native_channel: &str, repo: &str) -> Install {
+    let p = path.replace('\\', "/");
+    let l = p.to_ascii_lowercase();
+    let mk = |via, channel, command: &str| Install {
+        via,
+        channel,
+        command: command.to_string(),
+    };
+    let repo_channel = if repo.contains("/latest") {
+        "latest"
+    } else {
+        "stable"
+    };
+    if l.contains("/caskroom/claude-code@latest/") {
+        mk("brew", "latest", "brew upgrade --cask claude-code@latest")
+    } else if l.contains("/caskroom/claude-code/") {
+        mk("brew", "stable", "brew upgrade --cask claude-code")
+    } else if l.contains("/node_modules/") {
+        mk(
+            "npm",
+            "latest",
+            "npm install -g @anthropic-ai/claude-code@latest",
+        )
+    } else if l.contains("/winget/") {
+        mk("winget", "stable", "winget upgrade Anthropic.ClaudeCode")
+    } else if l.contains("/.local/share/claude/") || l.contains("/.local/bin/claude") {
+        let ch = if native_channel == "stable" {
+            "stable"
+        } else {
+            "latest"
+        };
+        mk("native", ch, "claude update")
+    } else if l.starts_with("/usr/bin/") && !repo.is_empty() {
+        if repo.contains("/apk/") {
+            mk(
+                "apk",
+                repo_channel,
+                "sudo apk update && sudo apk upgrade claude-code",
+            )
+        } else if repo.contains("/rpm/") {
+            mk("dnf", repo_channel, "sudo dnf upgrade claude-code")
+        } else {
+            mk(
+                "apt",
+                repo_channel,
+                "sudo apt update && sudo apt install --only-upgrade claude-code",
+            )
+        }
+    } else {
+        mk("", "latest", "claude update")
+    }
+}
+
+fn claude_native_channel() -> String {
+    std::fs::read_to_string(crate::paths::home().join(".claude").join("settings.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| {
+            v.get("autoUpdatesChannel")
+                .and_then(|x| x.as_str())
+                .map(String::from)
+        })
+        .unwrap_or_default()
+}
+
+/// The Claude Code lines of the Linux package repositories, if there are any.
+fn claude_repo_lines() -> String {
+    if !cfg!(target_os = "linux") {
+        return String::new();
+    }
+    [
+        "/etc/apt/sources.list.d/claude-code.list",
+        "/etc/yum.repos.d/claude-code.repo",
+        "/etc/apk/repositories",
+    ]
+    .iter()
+    .filter_map(|f| std::fs::read_to_string(f).ok())
+    .flat_map(|t| {
+        t.lines()
+            .filter(|l| l.contains("downloads.claude.ai/claude-code/"))
+            .map(String::from)
+            .collect::<Vec<_>>()
+    })
+    .collect::<Vec<_>>()
+    .join("\n")
+}
+
+/// Claude Code's install on this computer, or `None` if `claude` isn't on the PATH.
+pub fn detect_claude() -> Option<Install> {
+    let bin = which::which("claude").ok()?;
+    let real = bin.canonicalize().unwrap_or(bin);
+    Some(claude_install(
+        &real.to_string_lossy(),
+        &claude_native_channel(),
+        &claude_repo_lines(),
+    ))
+}
+
+/// The newest version this install can actually get: a Homebrew cask is behind npm (stable is
+/// about a week old and the cask lands a little after), so it is compared with the cask itself.
+fn claude_latest(inst: &Install, pkg: &str, force: bool) -> Option<String> {
+    match inst.via {
+        "brew" => {
+            let token = if inst.channel == "latest" {
+                "claude-code@latest"
+            } else {
+                "claude-code"
+            };
+            brew_cask_version(token, force).or_else(|| npm_tag(pkg, inst.channel, force))
+        }
+        _ => npm_tag(pkg, inst.channel, force),
+    }
+}
+
 fn parts(v: &str) -> Vec<u64> {
     v.split(|c: char| !c.is_ascii_digit())
         .filter(|s| !s.is_empty())
@@ -159,6 +344,8 @@ pub fn check_all(force: bool) -> Vec<UpdateInfo> {
                 _ => false,
             };
         out.push(UpdateInfo {
+            via: String::new(),
+            channel: String::new(),
             id: app.id.clone(),
             kind: "app".into(),
             name: app.name.clone(),
@@ -192,7 +379,14 @@ pub fn check_all(force: bool) -> Vec<UpdateInfo> {
         } else {
             None
         };
-        let latest = npm_latest(&cli.npm, force);
+        // Claude Code installs in several ways, each with its own channel and update command.
+        let inst = (installed && cli.bin == "claude")
+            .then(detect_claude)
+            .flatten();
+        let latest = match &inst {
+            Some(i) => claude_latest(i, &cli.npm, force),
+            None => npm_latest(&cli.npm, force),
+        };
         let available =
             installed && matches!((&latest, &current), (Some(l), Some(c)) if newer(l, c));
         out.push(UpdateInfo {
@@ -209,12 +403,17 @@ pub fn check_all(force: bool) -> Vec<UpdateInfo> {
             },
             notes: String::new(),
             published: String::new(),
-            command: if installed {
-                cli.update.here().to_string()
-            } else {
-                cli.install.here().to_string()
+            command: match &inst {
+                Some(i) => i.command.clone(),
+                None if installed => cli.update.here().to_string(),
+                None => cli.install.here().to_string(),
             },
             installed,
+            via: inst.as_ref().map(|i| i.via.to_string()).unwrap_or_default(),
+            channel: inst
+                .as_ref()
+                .map(|i| i.channel.to_string())
+                .unwrap_or_default(),
         });
     }
     out
@@ -274,6 +473,56 @@ mod tests {
         assert!(out.lines().all(|l| l.len() <= 40));
         assert_eq!(clip_notes("  short  ", 40), "short");
     }
+    #[test]
+    fn claude_install_follows_the_method() {
+        let i = claude_install("/opt/homebrew/Caskroom/claude-code/2.1.352/claude", "", "");
+        assert_eq!((i.via, i.channel), ("brew", "stable"));
+        assert_eq!(i.command, "brew upgrade --cask claude-code");
+        let i = claude_install(
+            "/usr/local/Caskroom/claude-code@latest/2.1.353/claude",
+            "",
+            "",
+        );
+        assert_eq!((i.via, i.channel), ("brew", "latest"));
+        assert!(i.command.ends_with("claude-code@latest"));
+        let i = claude_install(
+            "/Users/a/.local/share/claude/versions/2.1.353",
+            "stable",
+            "",
+        );
+        assert_eq!(
+            (i.via, i.channel, i.command.as_str()),
+            ("native", "stable", "claude update")
+        );
+        let i = claude_install("/Users/a/.local/share/claude/versions/2.1.353", "", "");
+        assert_eq!(i.channel, "latest");
+        let i = claude_install(
+            "/Users/a/.npm-global/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe",
+            "",
+            "",
+        );
+        assert_eq!(i.via, "npm");
+        let i = claude_install(
+            r"C:\Users\a\AppData\Local\Microsoft\WinGet\Packages\Anthropic.ClaudeCode_x\claude.exe",
+            "",
+            "",
+        );
+        assert_eq!(i.via, "winget");
+        let i = claude_install(
+            "/usr/bin/claude",
+            "",
+            "deb [signed-by=/etc/apt/keyrings/claude-code.asc] https://downloads.claude.ai/claude-code/apt/latest latest main",
+        );
+        assert_eq!((i.via, i.channel), ("apt", "latest"));
+        let i = claude_install(
+            "/usr/bin/claude",
+            "",
+            "baseurl=https://downloads.claude.ai/claude-code/rpm/stable",
+        );
+        assert_eq!((i.via, i.channel), ("dnf", "stable"));
+        assert_eq!(claude_install("/somewhere/claude", "", "").via, "");
+    }
+
     #[test]
     fn compares_like_people_do() {
         assert!(newer("v0.03.3.4", "v0.03.3.3"));

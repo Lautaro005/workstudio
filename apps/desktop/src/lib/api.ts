@@ -112,6 +112,9 @@ export type UpdateInfo = {
   published: string;
   command: string;
   installed: boolean;
+  /** How the CLI was installed ("brew", "npm", "native", "winget", "apt"…) and its channel. */
+  via?: string;
+  channel?: string;
 };
 
 export type Settings = {

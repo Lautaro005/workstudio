@@ -22,6 +22,15 @@ use std::time::{Duration, Instant};
 pub const DEFAULT_PORT: u16 = 8771;
 /// Tailscale Funnel port. brain uses 443, so both can be published from the same computer.
 pub const FUNNEL_PORT: u16 = 8443;
+/// The only ports Tailscale Funnel publishes, in the order WorkStudio tries them when one is taken
+/// (443 is brain's and 10000 OpenBlocks', so 8443 goes first).
+pub const FUNNEL_PORTS: &[u16] = &[8443, 10000, 443];
+/// How many ports after the saved one WorkStudio tries before asking the system for any free one.
+const PORT_TRIES: u16 = 30;
+/// A server that dies this soon after starting failed to start (port taken, broken install…).
+const QUICK_EXIT: Duration = Duration::from_secs(10);
+/// Quick failures in a row before the watchdog stops trying and the card shows the error.
+const MAX_SERVER_FAILS: u32 = 3;
 pub const MODES: &[&str] = &["local", "tailscale", "ngrok", "quick", "named"];
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -80,6 +89,95 @@ pub fn port() -> u16 {
             0 => DEFAULT_PORT,
             p => p,
         })
+}
+
+/// Whether the user fixed the port (`WORKSTUDIO_REMOTE_PORT`): then it is never moved.
+fn port_pinned() -> bool {
+    std::env::var("WORKSTUDIO_REMOTE_PORT")
+        .ok()
+        .and_then(|p| p.parse::<u16>().ok())
+        .filter(|p| *p > 0)
+        .is_some()
+}
+
+/// Nobody listens on `127.0.0.1:port` (binding it is the only sure test; the socket closes at once).
+pub fn port_free(port: u16) -> bool {
+    std::net::TcpListener::bind(("127.0.0.1", port)).is_ok()
+}
+
+/// The port the server will use: the wanted one when it is free; otherwise, unless it is fixed
+/// (a named Cloudflare tunnel points at it, or `WORKSTUDIO_REMOTE_PORT`), the next free one, or
+/// any port the system gives. `Err(wanted)` = it is taken and can't move.
+pub fn pick_port(wanted: u16, fixed: bool, free: impl Fn(u16) -> bool) -> Result<u16, u16> {
+    if free(wanted) {
+        return Ok(wanted);
+    }
+    if fixed {
+        return Err(wanted);
+    }
+    for p in (1..=PORT_TRIES).filter_map(|i| wanted.checked_add(i)) {
+        if free(p) {
+            return Ok(p);
+        }
+    }
+    std::net::TcpListener::bind(("127.0.0.1", 0))
+        .ok()
+        .and_then(|l| l.local_addr().ok())
+        .map(|a| a.port())
+        .ok_or(wanted)
+}
+
+/// The first Funnel port that neither another Funnel/Serve nor a failed try is using.
+pub fn pick_funnel_port(in_use: &[u16], failed: &[u16]) -> Option<u16> {
+    FUNNEL_PORTS
+        .iter()
+        .copied()
+        .find(|p| !in_use.contains(p) && !failed.contains(p))
+}
+
+/// Ports that Tailscale Serve/Funnel already publishes on this computer (any app, foreground or
+/// background), from `tailscale serve status --json`: every port under a `TCP` key.
+pub fn serve_ports(v: &serde_json::Value) -> Vec<u16> {
+    let mut out = Vec::new();
+    fn walk(v: &serde_json::Value, out: &mut Vec<u16>) {
+        if let Some(o) = v.as_object() {
+            for (k, x) in o {
+                if k == "TCP" {
+                    if let Some(t) = x.as_object() {
+                        out.extend(t.keys().filter_map(|p| p.parse::<u16>().ok()));
+                    }
+                } else {
+                    walk(x, out);
+                }
+            }
+        }
+    }
+    walk(v, &mut out);
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+fn tailscale_ports_in_use() -> Vec<u16> {
+    let Some(bin) = tool_path("tailscale") else {
+        return Vec::new();
+    };
+    let mut cmd = Command::new(bin);
+    cmd.args(["serve", "status", "--json"]);
+    hide_window(&mut cmd);
+    cmd.output()
+        .ok()
+        .and_then(|o| serde_json::from_slice::<serde_json::Value>(&o.stdout).ok())
+        .map(|v| serve_ports(&v))
+        .unwrap_or_default()
+}
+
+/// A Tailscale line saying the Funnel port is taken by another Funnel/Serve.
+pub fn port_taken_in(line: &str) -> bool {
+    let l = line.to_ascii_lowercase();
+    l.contains("listener already exists for port")
+        || (l.contains("port") && l.contains("is already serving"))
+        || l.contains("address already in use")
 }
 
 pub fn new_token() -> String {
@@ -165,14 +263,14 @@ fn hide_window(cmd: &mut Command) {
 }
 
 /// The tunnel's command, with its secrets in the environment.
-fn tunnel_command(c: &Config, port: u16) -> Option<Command> {
+fn tunnel_command(c: &Config, port: u16, funnel: u16) -> Option<Command> {
     let bin = tool_path(&c.mode)?;
     let target = format!("http://127.0.0.1:{port}");
     let mut cmd = Command::new(bin);
     match c.mode.as_str() {
         // Foreground: the Funnel lives as long as the process.
         "tailscale" => {
-            cmd.args(["funnel", &format!("--https={FUNNEL_PORT}"), &target]);
+            cmd.args(["funnel", &format!("--https={funnel}"), &target]);
         }
         "ngrok" => {
             cmd.args(["http", &target, "--log", "stdout", "--log-format", "logfmt"]);
@@ -252,7 +350,7 @@ pub fn fatal_in(line: &str, mode: &str) -> bool {
 }
 
 /// `https://<computer>.<tailnet>.ts.net:8443` from `tailscale status --json`.
-fn tailscale_base() -> Option<String> {
+fn tailscale_base(funnel: u16) -> Option<String> {
     let bin = tool_path("tailscale")?;
     let mut cmd = Command::new(bin);
     cmd.args(["status", "--json"]);
@@ -264,7 +362,13 @@ fn tailscale_base() -> Option<String> {
         .as_str()?
         .trim_end_matches('.')
         .to_string();
-    (!dns.is_empty()).then(|| format!("https://{dns}:{FUNNEL_PORT}"))
+    (!dns.is_empty()).then(|| {
+        if funnel == 443 {
+            format!("https://{dns}")
+        } else {
+            format!("https://{dns}:{funnel}")
+        }
+    })
 }
 
 // ---------- processes ----------
@@ -282,6 +386,16 @@ struct State {
     server_started: Option<Instant>,
     tunnel_started: Option<Instant>,
     watchdog: bool,
+    /// The local port the server really uses (0 = none yet).
+    port: u16,
+    /// The Funnel port of the running tunnel, and the ones Tailscale said were taken.
+    funnel_port: u16,
+    funnel_taken: Vec<u16>,
+    /// A taken Funnel port was seen: open the tunnel again now, on the next port.
+    retry_tunnel: bool,
+    /// Why the server can't start (a code the UI translates, or the last line of its log).
+    server_error: Option<String>,
+    server_fails: u32,
 }
 
 fn state() -> &'static Mutex<State> {
@@ -333,17 +447,86 @@ fn spawn_server(st: &mut State, port: u16) -> anyhow::Result<()> {
     hide_window(&mut cmd);
     st.server = Some(cmd.spawn()?);
     st.server_started = Some(Instant::now());
+    st.port = port;
     Ok(())
+}
+
+/// Picks a free port and starts the server there; a port that is taken and can't move is shown
+/// on the card instead of retried in silence.
+fn start_server(st: &mut State, c: &Config) -> anyhow::Result<u16> {
+    let wanted = port();
+    let fixed = c.mode == "named" || port_pinned();
+    match pick_port(wanted, fixed, port_free) {
+        Ok(p) => {
+            if p != wanted {
+                push_log(
+                    st,
+                    &format!("[workstudio] port {wanted} is taken by another program; using {p}"),
+                );
+            }
+            st.server_error = None;
+            spawn_server(st, p)?;
+            Ok(p)
+        }
+        Err(p) => {
+            st.port = 0;
+            // The watchdog looks again in 30 s, without filling the log every 5 s.
+            st.server_started = Some(Instant::now());
+            st.server_error = Some(format!("port_busy:{p}"));
+            push_log(
+                st,
+                &format!(
+                    "[workstudio] port {p} is taken by another program and this mode can't move it"
+                ),
+            );
+            anyhow::bail!("port_busy")
+        }
+    }
+}
+
+/// The last line the server wrote to its log (why it stopped).
+fn server_last_error() -> Option<String> {
+    let text = std::fs::read_to_string(crate::paths::logs_dir().join("remote-server.log")).ok()?;
+    text.lines()
+        .rev()
+        .find(|l| !l.trim().is_empty())
+        .map(|l| l.chars().take(300).collect())
 }
 
 fn spawn_tunnel(st: &mut State, c: &Config, port: u16) -> anyhow::Result<()> {
     st.base = None;
     st.action_url = None;
     st.fatal = None;
+    st.retry_tunnel = false;
     if c.mode == "local" {
         return Ok(());
     }
-    let mut cmd = tunnel_command(c, port).ok_or_else(|| anyhow::anyhow!("no tunnel"))?;
+    if c.mode == "tailscale" {
+        let in_use = tailscale_ports_in_use();
+        match pick_funnel_port(&in_use, &st.funnel_taken) {
+            Some(p) => {
+                if p != FUNNEL_PORT {
+                    push_log(
+                        st,
+                        &format!(
+                            "[workstudio] Funnel port {FUNNEL_PORT} is in use; publishing on {p}"
+                        ),
+                    );
+                }
+                st.funnel_port = p;
+            }
+            None => {
+                st.fatal = Some("funnel_ports_busy".into());
+                push_log(
+                    st,
+                    "[workstudio] Funnel ports 443, 8443 and 10000 are all in use by other apps",
+                );
+                return Ok(());
+            }
+        }
+    }
+    let mut cmd =
+        tunnel_command(c, port, st.funnel_port).ok_or_else(|| anyhow::anyhow!("no tunnel"))?;
     cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -385,6 +568,14 @@ fn spawn_tunnel(st: &mut State, c: &Config, port: u16) -> anyhow::Result<()> {
                     break;
                 }
                 push_log(&mut st, &line);
+                if mode == "tailscale" && port_taken_in(&line) {
+                    let p = st.funnel_port;
+                    if !st.funnel_taken.contains(&p) {
+                        st.funnel_taken.push(p);
+                    }
+                    st.retry_tunnel = true;
+                    continue;
+                }
                 if let Some(u) = url_in(&line, &mode) {
                     st.base = Some(u);
                 } else if mode == "tailscale" {
@@ -412,21 +603,27 @@ pub fn start() -> anyhow::Result<()> {
     }
     c.enabled = true;
     save(&c)?;
-    let port = port();
     let (server, tunnel) = {
         let mut st = state().lock().unwrap();
         st.generation += 1;
         st.log.clear();
+        st.funnel_taken.clear();
+        st.server_fails = 0;
+        st.server_error = None;
+        st.fatal = None;
         (st.server.take(), st.tunnel.take())
     };
     stop_child(tunnel);
     stop_child(server);
     let mut st = state().lock().unwrap();
-    spawn_server(&mut st, port)?;
-    spawn_tunnel(&mut st, &c, port)?;
     if !st.watchdog {
         st.watchdog = true;
         std::thread::spawn(watchdog);
+    }
+    // A taken port is shown on the card (status → server_error); the switch stays on so the
+    // watchdog starts it as soon as the port is free.
+    if let Ok(port) = start_server(&mut st, &c) {
+        spawn_tunnel(&mut st, &c, port)?;
     }
     Ok(())
 }
@@ -447,6 +644,8 @@ pub fn shutdown() {
         st.generation += 1;
         st.base = None;
         st.action_url = None;
+        st.port = 0;
+        st.server_error = None;
         (st.server.take(), st.tunnel.take())
     };
     stop_child(tunnel);
@@ -474,7 +673,20 @@ pub fn refresh() {
         stop_child(old);
         let mut st = state().lock().unwrap();
         if st.server.is_none() {
-            let _ = spawn_server(&mut st, port());
+            // The same port when it is free again, so the tunnel keeps pointing at it.
+            let p = st.port;
+            let c = load();
+            if p != 0 && port_free(p) {
+                let _ = spawn_server(&mut st, p);
+            } else if let Ok(p) = start_server(&mut st, &c) {
+                if c.mode != "local" {
+                    let t = st.tunnel.take();
+                    drop(st);
+                    stop_child(t);
+                    let mut st = state().lock().unwrap();
+                    let _ = spawn_tunnel(&mut st, &c, p);
+                }
+            }
         }
     });
 }
@@ -487,7 +699,9 @@ fn exited(c: &mut Option<Child>) -> bool {
 }
 
 /// Brings back a server or tunnel that died (after sleep, a crash…), at most once every 30 s, and
-/// never a tunnel that failed for a reason reintentar won't fix.
+/// never a tunnel that failed for a reason reintentar won't fix. A server that dies right after
+/// starting (its port was taken, say) moves to a free port; after a few quick failures in a row
+/// it stops and the card shows why, instead of trying forever in silence.
 fn watchdog() {
     loop {
         std::thread::sleep(Duration::from_secs(5));
@@ -495,26 +709,71 @@ fn watchdog() {
         if !c.enabled {
             continue;
         }
-        let port = port();
         let mut st = state().lock().unwrap();
         let old = |t: Option<Instant>| {
             t.map(|t| t.elapsed() > Duration::from_secs(30))
                 .unwrap_or(true)
         };
-        if exited(&mut st.server) && old(st.server_started) {
-            push_log(
-                &mut st,
-                "[workstudio] the MCP server stopped; starting it again",
-            );
-            let _ = spawn_server(&mut st, port);
+        let mut restart_tunnel = false;
+        if st.server.is_some() && exited(&mut st.server) {
+            let quick = st
+                .server_started
+                .map(|t| t.elapsed() < QUICK_EXIT)
+                .unwrap_or(false);
+            st.server = None;
+            if quick {
+                st.server_fails += 1;
+                let why = server_last_error().unwrap_or_else(|| "exited".into());
+                push_log(
+                    &mut st,
+                    &format!("[workstudio] the MCP server stopped right away: {why}"),
+                );
+                if st.server_fails >= MAX_SERVER_FAILS {
+                    st.server_error = Some(why);
+                    push_log(
+                        &mut st,
+                        "[workstudio] not trying again: see the error on the card",
+                    );
+                }
+            } else {
+                st.server_fails = 0;
+            }
+            st.server_started = Some(Instant::now());
         }
+        let may_start = st
+            .server_error
+            .as_deref()
+            .map(|e| e.starts_with("port_busy"))
+            .unwrap_or(true)
+            && st.server_fails < MAX_SERVER_FAILS;
+        if st.server.is_none() && may_start && (st.server_fails > 0 || old(st.server_started)) {
+            let before = st.port;
+            push_log(&mut st, "[workstudio] starting the MCP server again");
+            if let Ok(p) = start_server(&mut st, &c) {
+                restart_tunnel = p != before;
+            }
+        }
+        let port = st.port;
         if c.mode != "local"
+            && port != 0
             && st.fatal.is_none()
-            && exited(&mut st.tunnel)
-            && old(st.tunnel_started)
             && missing(&c).is_none()
+            && (restart_tunnel
+                || st.retry_tunnel
+                || (exited(&mut st.tunnel) && old(st.tunnel_started)))
         {
-            push_log(&mut st, "[workstudio] the tunnel stopped; opening it again");
+            if st.retry_tunnel {
+                push_log(
+                    &mut st,
+                    "[workstudio] that Funnel port is taken; trying the next one",
+                );
+            } else {
+                push_log(&mut st, "[workstudio] opening the tunnel again");
+            }
+            let t = st.tunnel.take();
+            drop(st);
+            stop_child(t);
+            let mut st = state().lock().unwrap();
             let _ = spawn_tunnel(&mut st, &c, port);
         }
     }
@@ -548,6 +807,10 @@ pub struct Status {
     pub local_url: String,
     pub action_url: String,
     pub fatal: String,
+    /// Why the local server can't run: `port_busy:<port>` or the last line of its log.
+    pub server_error: String,
+    /// The port the user (or the default) asked for, when the server had to use another one.
+    pub wanted_port: u16,
     pub missing: String,
     pub tools: Tools,
     pub log: Vec<String>,
@@ -563,8 +826,18 @@ fn listening(port: u16) -> bool {
 
 pub fn status() -> Status {
     let c = load();
-    let port = port();
-    let (server_running, tunnel_running, mut base, action_url, fatal, log) = {
+    let wanted = port();
+    let (
+        server_running,
+        tunnel_running,
+        mut base,
+        action_url,
+        fatal,
+        log,
+        live_port,
+        funnel,
+        server_error,
+    ) = {
         let mut st = state().lock().unwrap();
         let s = !exited(&mut st.server);
         let t = !exited(&mut st.tunnel);
@@ -574,13 +847,24 @@ pub fn status() -> Status {
             st.base.clone(),
             st.action_url.clone().unwrap_or_default(),
             st.fatal.clone().unwrap_or_default(),
-            st.log.iter().rev().take(40).rev().cloned().collect(),
+            st.log
+                .iter()
+                .rev()
+                .take(40)
+                .rev()
+                .cloned()
+                .collect::<Vec<String>>(),
+            st.port,
+            st.funnel_port,
+            st.server_error.clone().unwrap_or_default(),
         )
     };
+    let port = if live_port != 0 { live_port } else { wanted };
+    let funnel = if funnel != 0 { funnel } else { FUNNEL_PORT };
     if c.enabled && tunnel_running {
         match c.mode.as_str() {
             "tailscale" if base.is_none() => {
-                base = tailscale_base();
+                base = tailscale_base(funnel);
                 if base.is_some() {
                     state().lock().unwrap().base = base.clone();
                 }
@@ -610,7 +894,7 @@ pub fn status() -> Status {
         mode: c.mode.clone(),
         read_only: c.read_only,
         port,
-        funnel_port: FUNNEL_PORT,
+        funnel_port: funnel,
         has_ngrok_token: !c.ngrok_authtoken.trim().is_empty(),
         ngrok_domain: c.ngrok_domain.clone(),
         has_cf_token: !c.cf_token.trim().is_empty(),
@@ -622,6 +906,8 @@ pub fn status() -> Status {
         local_url,
         action_url,
         fatal,
+        server_error,
+        wanted_port: if port != wanted { wanted } else { 0 },
         missing: missing(&c).unwrap_or("").into(),
         tools: Tools {
             tailscale: tool_path("tailscale").is_some(),
@@ -819,6 +1105,48 @@ mod tests {
         ));
         assert!(fatal_in("Logged out.", "tailscale"));
         assert!(!fatal_in("Registered tunnel connection", "quick"));
+    }
+
+    #[test]
+    fn a_taken_port_moves_unless_it_is_fixed() {
+        let taken = [8771u16, 8772];
+        let free = |p: u16| !taken.contains(&p);
+        assert_eq!(pick_port(8771, false, free), Ok(8773));
+        assert_eq!(pick_port(8771, true, free), Err(8771));
+        assert_eq!(pick_port(8780, true, free), Ok(8780));
+        // Everything near it taken: the system gives one.
+        let p = pick_port(8771, false, |p| p > 9000).unwrap();
+        assert!(p > 0);
+    }
+
+    #[test]
+    fn a_really_taken_port_is_seen() {
+        let l = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let p = l.local_addr().unwrap().port();
+        assert!(!port_free(p));
+        let got = pick_port(p, false, port_free).unwrap();
+        assert_ne!(got, p);
+    }
+
+    #[test]
+    fn funnel_ports_skip_the_ones_in_use() {
+        assert_eq!(pick_funnel_port(&[], &[]), Some(8443));
+        assert_eq!(pick_funnel_port(&[443, 8443], &[]), Some(10000));
+        assert_eq!(pick_funnel_port(&[443], &[8443]), Some(10000));
+        assert_eq!(pick_funnel_port(&[443, 8443, 10000], &[]), None);
+        let v = serde_json::json!({
+            "TCP": {"443": {"HTTPS": true}},
+            "Web": {"pc.tail.ts.net:443": {}},
+            "Foreground": {"abc": {"TCP": {"8443": {"HTTPS": true}}}}
+        });
+        assert_eq!(serve_ports(&v), vec![443, 8443]);
+        assert!(port_taken_in(
+            "error: foreground listener already exists for port 8443"
+        ));
+        assert!(port_taken_in(
+            "want to serve \"tcp\", but port 8443 is already serving \"https\""
+        ));
+        assert!(!port_taken_in("Available on the internet:"));
     }
 
     #[test]

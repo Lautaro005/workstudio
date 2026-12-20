@@ -28,6 +28,8 @@ export type RemoteStatus = {
   local_url: string;
   action_url: string;
   fatal: string;
+  server_error: string;
+  wanted_port: number;
   missing: string;
   tools: { tailscale: boolean; ngrok: boolean; cloudflared: boolean };
   log: string[];
@@ -164,9 +166,12 @@ function RemotePanel() {
       setTest(null);
     });
 
+  const busyPort = st.server_error.startsWith("port_busy:") ? st.server_error.slice("port_busy:".length) : "";
   const phase = !st.enabled
     ? "off"
-    : st.fatal
+    : st.server_error
+      ? "server_error"
+      : st.fatal
       ? "fatal"
       : st.action_url && !st.url
         ? "action"
@@ -178,6 +183,7 @@ function RemotePanel() {
   const phaseText: Record<string, string> = {
     off: t("Apagado"),
     fatal: t("El túnel falló"),
+    server_error: busyPort ? t("Puerto ocupado") : t("El servidor no arranca"),
     action: t("Tailscale pide activar Funnel"),
     server: t("Arrancando el servidor…"),
     tunnel: t("Abriendo el túnel…"),
@@ -194,7 +200,7 @@ function RemotePanel() {
               {t("Para IAs que no pueden arrancar un comando en tu compu: Claude.ai, ChatGPT, Manus y otros agentes en la web. La URL lleva un token secreto: tratala como una contraseña.")}
             </div>
           </div>
-          {phase !== "off" && <span className={`chip ${phase === "ready" ? "olive" : phase === "fatal" ? "clay" : ""}`}>{phaseText[phase]}</span>}
+          {phase !== "off" && <span className={`chip ${phase === "ready" ? "olive" : phase === "fatal" || phase === "server_error" ? "clay" : ""}`}>{phaseText[phase]}</span>}
           {(busy === "start" || busy === "stop") && <Loader2 className="spin" />}
           <Switch on={st.enabled} onChange={toggle} disabled={!!busy} label={t("Acceso por URL")} />
         </div>
@@ -255,7 +261,34 @@ function RemotePanel() {
             </button>
           </div>
         )}
-        {st.enabled && phase === "fatal" && (
+        {st.enabled && phase === "server_error" && (
+          <div className="col" style={{ gap: 6 }}>
+            <div className="warn-line">
+              <CircleAlert />{" "}
+              {busyPort
+                ? t("El puerto {p} lo está usando otro programa (por ejemplo el acceso por URL de brain) y con Cloudflare con nombre el puerto es fijo. Cerrá ese programa o apuntá el «Public hostname» a otro puerto. WorkStudio vuelve a probar solo cada 30 segundos.", { p: busyPort })
+                : t("El servidor MCP de WorkStudio se cerró apenas arrancó, varias veces seguidas. Este es el último error:")}
+            </div>
+            {!busyPort && <div className="tiny muted mono">{st.server_error}</div>}
+            <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => run("start", () => call("remote_start"))}>
+              <RefreshCw /> {t("Reintentar")}
+            </button>
+          </div>
+        )}
+        {st.enabled && st.wanted_port > 0 && !st.server_error && (
+          <div className="small muted">{t("El puerto {w} lo usa otro programa, así que WorkStudio usa el {p}. La URL no cambia.", { w: st.wanted_port, p: st.port })}</div>
+        )}
+        {st.enabled && phase === "fatal" && st.fatal === "funnel_ports_busy" && (
+          <div className="col" style={{ gap: 6 }}>
+            <div className="warn-line">
+              <CircleAlert /> {t("Tailscale Funnel solo publica en los puertos 443, 8443 y 10000, y los tres los están usando otras apps (brain, OpenBlocks…). Apagá el acceso por URL de alguna o usá ngrok o Cloudflare para WorkStudio.")}
+            </div>
+            <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => run("start", () => call("remote_start"))}>
+              <RefreshCw /> {t("Reintentar")}
+            </button>
+          </div>
+        )}
+        {st.enabled && phase === "fatal" && st.fatal !== "funnel_ports_busy" && (
           <div className="col" style={{ gap: 6 }}>
             <div className="warn-line">
               <CircleAlert /> {t("El túnel no puede abrir y reintentar solo no lo arregla. Revisá la sesión o el token y tocá Reintentar.")}
@@ -316,7 +349,7 @@ function RemotePanel() {
 
       {sel === "tailscale" && (
         <p className="small muted">
-          {t("WorkStudio publica en el puerto {p} de Funnel (brain usa el 443), así podés tener los dos a la vez. El Funnel vive mientras WorkStudio está abierto. En Linux puede hacer falta, una vez: sudo tailscale set --operator=$USER", { p: st.funnel_port })}
+          {t("WorkStudio publica en el puerto {p} de Funnel (brain usa el 443), así podés tener los dos a la vez; si ese puerto ya lo usa otra app, pasa solo al siguiente libre (8443, 10000 o 443). El Funnel vive mientras WorkStudio está abierto. En Linux puede hacer falta, una vez: sudo tailscale set --operator=$USER", { p: st.funnel_port })}
         </p>
       )}
       {sel === "ngrok" && (

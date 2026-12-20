@@ -6,5 +6,15 @@
   <string>AI WorkStudio uses the microphone to dictate your chat messages (voice typing).</string>
   <key>NSSpeechRecognitionUsageDescription</key>
   <string>AI WorkStudio uses the system's speech recognition to turn what you say into text in the chat.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>AI WorkStudio reads the working folder you pick for a chat or project (and lets the agents edit it when you allow it).</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>AI WorkStudio reads the working folder you pick for a chat or project (and lets the agents edit it when you allow it).</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>AI WorkStudio reads the working folder you pick for a chat or project (and lets the agents edit it when you allow it).</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>AI WorkStudio reads the working folder you pick for a chat or project when it is on an external drive.</string>
+  <key>NSNetworkVolumesUsageDescription</key>
+  <string>AI WorkStudio reads the working folder you pick for a chat or project when it is on a network drive.</string>
 </dict>
 </plist>

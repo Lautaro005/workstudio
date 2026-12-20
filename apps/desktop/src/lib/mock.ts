@@ -60,7 +60,7 @@ let statuses = [
 
 let remote = {
   enabled: false, mode: "tailscale", read_only: true, port: 8771, funnel_port: 8443, has_ngrok_token: false, ngrok_domain: "", has_cf_token: false, cf_hostname: "",
-  server_running: false, server_ready: false, tunnel_running: false, url: "", local_url: "http://127.0.0.1:8771/3f9c…a71e/mcp", action_url: "", fatal: "", missing: "",
+  server_running: false, server_ready: false, tunnel_running: false, url: "", local_url: "http://127.0.0.1:8771/3f9c…a71e/mcp", action_url: "", fatal: "", server_error: "", wanted_port: 0, missing: "",
   tools: { tailscale: true, ngrok: false, cloudflared: true }, log: [] as string[],
 };
 let notes = [
@@ -82,7 +82,7 @@ const updates = [
   { id: "brain", kind: "app", name: "brain", current: "v0.03.3.4", latest: "v0.03.3.4", available: false, url: "https://github.com/Lautaro005/brain/releases", notes: "", published: "2026-10-25T18:00:00Z", command: "brain update", installed: true },
   { id: "opencue", kind: "app", name: "OpenCue", current: "0.5.2", latest: "v0.5.3", available: true, url: "https://github.com/Lautaro005/opencue/releases", notes: "## OpenCue 0.5.3\n\n- Plan como checklist que se tilda solo.\n- Grupos de coding que trabajan en la carpeta del grupo.\n- Arreglos de permisos de agentes.\n- Navegador integrado: el recuadro ya no se sale de su lugar.\n- Podman como alternativa a Docker.\n- Catálogo de apps con OAuth.\n- Secretos en archivo con permisos 0600.\n- Voz local con Parakeet, Canary y Whisper.\n- Artefactos con versiones guardadas en Files.\n- Mejoras en el dashboard de inicio.\n- Corrección de la cola de mensajes mientras el agente trabaja.\n\nInstalá desde una terminal: opencue update", published: "2026-10-26T15:00:00Z", command: "curl -fsSL https://lautaro005.github.io/opencue/install.sh | sh", installed: true },
   { id: "lumina", kind: "app", name: "Lumina", current: "0.1.6", latest: "v0.1.6", available: false, url: "https://github.com/Lautaro005/lumina/releases", notes: "", published: "2026-10-25T12:00:00Z", command: "lumina update", installed: true },
-  { id: "claude", kind: "cli", name: "Claude Code", current: "2.4.1", latest: "2.4.3", available: true, url: "", notes: "", published: "", command: "claude update", installed: true },
+  { id: "claude", kind: "cli", name: "Claude Code", current: "2.4.1", latest: "2.4.3", available: true, url: "", notes: "", published: "", command: "brew upgrade --cask claude-code", installed: true, via: "brew", channel: "stable" },
   { id: "codex", kind: "cli", name: "Codex CLI", current: "0.61.0", latest: "0.61.0", available: false, url: "", notes: "", published: "", command: "npm install -g @openai/codex@latest", installed: true },
   { id: "gemini", kind: "cli", name: "Gemini CLI", current: null, latest: "0.14.0", available: false, url: "", notes: "", published: "", command: "npm install -g @google/gemini-cli@latest", installed: false },
 ];

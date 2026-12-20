@@ -365,6 +365,57 @@ function Row({ title, sub, children }: { title: string; sub?: string; children: 
   );
 }
 
+/** One row per app with its two switches side by side, under column titles that say what each does. */
+function AppsSettings() {
+  const { settings, saveSettings, apps, statuses } = useStore();
+  const t = useT();
+  if (!settings) return null;
+  const s = settings;
+  const web = apps.filter((a) => a.kind === "web");
+  const openIn = s.open_in_app ?? [];
+  const toggle = (list: string[], id: string, on: boolean) => (on ? [...list.filter((x) => x !== id), id] : list.filter((x) => x !== id));
+  return (
+    <section className="card app-prefs">
+      <div className="app-prefs-head">
+        <span />
+        <span title={t("Arranca su servidor en segundo plano al abrir WorkStudio.")}>
+          <b>{t("Iniciar con WorkStudio")}</b>
+          <small>{t("En segundo plano, al abrir")}</small>
+        </span>
+        <span title={t("Si está apagado, al entrar ves los detalles primero.")}>
+          <b>{t("Abrir directo en la app")}</b>
+          <small>{t("Sin pasar por los detalles")}</small>
+        </span>
+      </div>
+      {web.length === 0 && <div className="empty small">{t("No hay apps con servidor propio en el catálogo.")}</div>}
+      {web.map((a) => {
+        const st = statuses[a.id];
+        return (
+          <div key={a.id} className="app-prefs-row">
+            <div className="app-prefs-name">
+              <Glyph icon={a.icon} color={a.color} className="xs" />
+              <div>
+                <b>{a.name}</b>
+                <small>{st?.running ? t("Corriendo") : st?.installed ? t("Instalado, detenido") : t("No instalado")}</small>
+              </div>
+            </div>
+            <Switch
+              on={s.autostart.includes(a.id)}
+              onChange={(v) => saveSettings({ autostart: toggle(s.autostart, a.id, v) })}
+              label={t("Iniciar {name} con WorkStudio", { name: a.name })}
+            />
+            <Switch
+              on={openIn.includes(a.id)}
+              onChange={(v) => saveSettings({ open_in_app: toggle(openIn, a.id, v) })}
+              label={t("Abrir {name} directo en la app", { name: a.name })}
+            />
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 export function Settings() {
   const { settings, saveSettings, apps, info } = useStore();
   const t = useT();
@@ -445,32 +496,7 @@ export function Settings() {
               </Row>
             </section>
           )}
-          {sec === "apps" && (
-            <section className="card">
-              {apps
-                .filter((a) => a.kind === "web")
-                .map((a) => (
-                  <div key={a.id}>
-                    <Row title={t("Iniciar {name} con WorkStudio", { name: a.name })} sub="Arranca su servidor en segundo plano al abrir WorkStudio.">
-                      <Glyph icon={a.icon} color={a.color} className="xs" />
-                      <Switch
-                        on={s.autostart.includes(a.id)}
-                        onChange={(v) => saveSettings({ autostart: v ? [...s.autostart, a.id] : s.autostart.filter((x) => x !== a.id) })}
-                      />
-                    </Row>
-                    <Row title={t("Abrir {name} directo en la app", { name: a.name })} sub="Si está apagado, al entrar ves los detalles primero.">
-                      <Switch
-                        on={(s.open_in_app ?? []).includes(a.id)}
-                        onChange={(v) => {
-                          const list = (s.open_in_app ?? []).filter((x) => x !== a.id);
-                          saveSettings({ open_in_app: v ? [...list, a.id] : list });
-                        }}
-                      />
-                    </Row>
-                  </div>
-                ))}
-            </section>
-          )}
+          {sec === "apps" && <AppsSettings />}
           {sec === "chat" && <ChatSettings />}
           {sec === "models" && <ModelsSettings />}
           {sec === "terminal" && (

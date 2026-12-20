@@ -53,7 +53,11 @@ impl McpChild {
             .map(Stdio::from)
             .unwrap_or_else(|_| Stdio::null());
         let mut cmd = Command::new(&s.command);
+        // Never the folder of whoever started the hub: a chat in ~/Desktop runs Claude Code
+        // there, and every MCP server (brain, Lumina, OpenBlocks…) that inherited it made macOS ask
+        // for the Desktop again, once per process and per message.
         cmd.args(&s.args)
+            .current_dir(crate::paths::home())
             .envs(&s.env)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -462,6 +466,9 @@ fn parse_only(args: &[String]) -> Option<Vec<String>> {
 /// for the URL access (see `remote.rs`).
 pub fn serve(args: &[String]) {
     crate::shellenv::extend_path();
+    // Claude Code starts the hub in the chat's working folder (it can be ~/Desktop or
+    // ~/Documents): the hub doesn't need it, and staying there makes macOS ask for that folder.
+    let _ = std::env::set_current_dir(crate::paths::home());
     if args.iter().any(|a| a == "--http") {
         let port = args
             .iter()

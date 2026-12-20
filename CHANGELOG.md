@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.10 — 2026-12-20
+
+- **Settings → Apps, one row per app.** Each app with its own server has a single row (logo, name and whether it's
+  running) and two switches under column titles: **Start with WorkStudio** and **Open straight into the app**. Before,
+  every app had two full rows that repeated its name.
+- **Claude Code updates the way you installed it.** WorkStudio looks at where `claude` really lives and uses that
+  method's channel and command: the Homebrew cask `claude-code` (stable) is compared with the version the cask has
+  today and updated with `brew upgrade --cask claude-code` (or `claude-code@latest`), npm with `npm install -g`, the
+  official installer with `claude update` and the channel set in `~/.claude/settings.json`, WinGet with `winget
+  upgrade`, and the apt/dnf/apk repositories with their own commands. Before, it compared every install with npm's
+  newest release, so a Homebrew install always showed an update that `brew` could never bring. Updates shows the method
+  and channel next to the version, and the CLIs drawer in Terminals uses the same command.
+- **Fewer folder prompts from macOS.** The MCP servers WorkStudio starts (brain, Lumina, OpenBlocks, OpenCue) no
+  longer inherit the chat's working folder: with a folder on the Desktop, each one made macOS ask for the Desktop
+  again, three times per message. The skills listing is read once for the send, the chat and the menu, and the app
+  now explains why it asks for the Desktop, Documents, Downloads and external drives.
+- **URL access with a port that's taken.** If another program (brain's URL access, a WorkStudio left open…) already
+  uses port 8771, WorkStudio starts on the next free one and says so on the card; with a named Cloudflare tunnel,
+  whose port is fixed, the card says the port is taken and WorkStudio tries again every 30 s. If Tailscale Funnel's
+  port 8443 is already published by another app, it moves to 10000 or 443, and if all three are taken the card says
+  so. A server that keeps closing right after it starts is retried three times and then the card shows its error,
+  instead of retrying forever while the URL never showed up.
+
 ## 0.1.9 — 2026-12-13
 
 - **Local models use their real context.** WorkStudio reads the context a llama.cpp model is loaded with (the one you

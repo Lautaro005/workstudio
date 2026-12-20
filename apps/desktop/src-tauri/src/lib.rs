@@ -604,6 +604,8 @@ fn project_remove_file(id: String, name: String) -> R<projects::Project> {
 #[tauri::command]
 fn skills_list(folder: Option<String>, all: Option<bool>) -> Vec<skills::Skill> {
     if all.unwrap_or(false) {
+        // Settings → Skills (and its reload button) always reads the disk.
+        skills::invalidate();
         skills::list(folder.as_deref())
     } else {
         skills::list_enabled(folder.as_deref())

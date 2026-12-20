@@ -281,7 +281,45 @@ pub fn ws_skills_dir() -> PathBuf {
     crate::paths::ws_dir().join("skills")
 }
 
+type ListCache = std::sync::Mutex<Option<(std::time::Instant, String, Vec<Skill>)>>;
+
+fn list_cache() -> &'static ListCache {
+    static C: std::sync::OnceLock<ListCache> = std::sync::OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// How long a skills listing is reused. Sending a message, opening the chat and the skills menu
+/// all list them; reading the disk once for all of them also means the folders macOS protects
+/// (an OpenBlocks vault or a working folder on the Desktop) are touched once, not three times.
+const LIST_TTL: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// Forgets the cached listing (a skill was turned on or off, added or removed).
+pub fn invalidate() {
+    *list_cache().lock().unwrap() = None;
+}
+
 pub fn list(folder: Option<&str>) -> Vec<Skill> {
+    let key = folder.unwrap_or("").to_string();
+    if let Some((t, k, v)) = list_cache().lock().unwrap().as_ref() {
+        // Tests change HOME between cases: they always read the disk.
+        if *k == key && t.elapsed() < LIST_TTL && !cfg!(test) {
+            let off = disabled_paths();
+            return v
+                .iter()
+                .cloned()
+                .map(|mut s| {
+                    s.disabled = off.contains(&s.path);
+                    s
+                })
+                .collect();
+        }
+    }
+    let out = list_fresh(folder);
+    *list_cache().lock().unwrap() = Some((std::time::Instant::now(), key, out.clone()));
+    out
+}
+
+fn list_fresh(folder: Option<&str>) -> Vec<Skill> {
     ensure_builtin();
     let home = crate::paths::home();
     let mut out = Vec::new();
@@ -411,6 +449,7 @@ pub fn save(name: &str, description: &str, body: &str) -> anyhow::Result<Skill> 
         body.trim()
     );
     crate::paths::write_atomic(&path, &text)?;
+    invalidate();
     Ok(Skill {
         name: s,
         description: desc.trim().into(),
@@ -431,6 +470,7 @@ pub fn delete(path: &str) -> anyhow::Result<()> {
     );
     if let Some(d) = p.parent() {
         std::fs::remove_dir_all(d)?;
+        invalidate();
     }
     Ok(())
 }

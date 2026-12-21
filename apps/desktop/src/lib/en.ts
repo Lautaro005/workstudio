@@ -606,7 +606,6 @@ export const EN: Record<string, string> = {
   "Una URL http://127.0.0.1 para apps de tu compu que piden una URL en vez de un comando.": "An http://127.0.0.1 URL for apps on your computer that ask for a URL instead of a command.",
   "Usar este servicio": "Use this service",
   "Vale para las IAs que conectes, la URL y las terminales de WorkStudio. El chat de WorkStudio elige sus herramientas con sus propios botones.": "Applies to the AIs you connect, the URL and WorkStudio's terminals. WorkStudio's chat picks its tools with its own buttons.",
-  "WorkStudio publica en el puerto {p} de Funnel (brain usa el 443), así podés tener los dos a la vez; si ese puerto ya lo usa otra app, pasa solo al siguiente libre (8443, 10000 o 443). El Funnel vive mientras WorkStudio está abierto. En Linux puede hacer falta, una vez: sudo tailscale set --operator=$USER": "WorkStudio publishes on Funnel port {p} (brain uses 443), so you can have both at once; if another app already uses that port, it moves to the next free one (8443, 10000 or 443) on its own. The Funnel lives while WorkStudio is open. On Linux you may need, once: sudo tailscale set --operator=$USER",
   "brain, Lumina, OpenBlocks, OpenCue y Spaces. Apagado, la otra IA solo recibe los servidores que agregaste vos.": "brain, Lumina, OpenBlocks, OpenCue and Spaces. Off, the other AI only gets the servers you added.",
   "¿Seguro? La URL anterior deja de andar": "Sure? The old URL stops working",
   // 0.1.8: composer, autocompact, artifacts, projects
@@ -682,7 +681,6 @@ export const EN: Record<string, string> = {
   "El puerto {p} lo está usando otro programa (por ejemplo el acceso por URL de brain) y con Cloudflare con nombre el puerto es fijo. Cerrá ese programa o apuntá el «Public hostname» a otro puerto. WorkStudio vuelve a probar solo cada 30 segundos.": "Port {p} is used by another program (brain's URL access, for example) and with a named Cloudflare tunnel the port is fixed. Close that program or point the “Public hostname” at another port. WorkStudio tries again on its own every 30 seconds.",
   "El servidor MCP de WorkStudio se cerró apenas arrancó, varias veces seguidas. Este es el último error:": "WorkStudio's MCP server closed right after starting, several times in a row. This is the last error:",
   "El puerto {w} lo usa otro programa, así que WorkStudio usa el {p}. La URL no cambia.": "Port {w} is used by another program, so WorkStudio uses {p}. The URL doesn't change.",
-  "Tailscale Funnel solo publica en los puertos 443, 8443 y 10000, y los tres los están usando otras apps (brain, OpenBlocks…). Apagá el acceso por URL de alguna o usá ngrok o Cloudflare para WorkStudio.": "Tailscale Funnel only publishes on ports 443, 8443 and 10000, and other apps (brain, OpenBlocks…) are using all three. Turn off the URL access of one of them or use ngrok or Cloudflare for WorkStudio.",
   // chat: model settings and chat menu (0.1.11)
   "Crear, probar y usar mini apps": "Create, test and use mini apps",
   "Ajustes del modelo": "Model settings",
@@ -719,4 +717,13 @@ export const EN: Record<string, string> = {
   "Usar en chats nuevos": "Use in new chats",
   "Los chats nuevos van a usar estos ajustes": "New chats will use these settings",
   "Más opciones": "More options",
+  "{app} no soltó la URL de Tailscale (puede ser una versión vieja). Apagá su acceso por URL a mano y volvé a probar.": "{app} didn't let go of the Tailscale URL (it may be an old version). Turn off its URL access by hand and try again.",
+  "La otra app": "The other app",
+  "{app} tomó la URL de Tailscale, así que el acceso por URL de WorkStudio se apagó: Tailscale da una sola URL por compu. WorkStudio ya incluye a las otras apps de la familia, así que con su URL tenés todo junto.": "{app} took the Tailscale URL, so WorkStudio's URL access turned off: Tailscale gives one URL per computer. WorkStudio already includes the other apps of the family, so its URL gets you everything together.",
+  "Volver a usarla en WorkStudio": "Use it in WorkStudio again",
+  "La URL de Tailscale (el puerto 443) la está usando otro programa, y Tailscale da una sola por compu. Apagalo, o usá ngrok o Cloudflare para WorkStudio.": "Another program is using the Tailscale URL (port 443), and Tailscale gives one per computer. Turn it off, or use ngrok or Cloudflare for WorkStudio.",
+  "La URL de Tailscale la está usando {app}, y Tailscale da una sola por compu. Recomendado: usala en WorkStudio, que ya incluye a {app} y al resto de la familia. {app} deja de publicar la suya y tu IA se conecta a todo con la URL de WorkStudio.": "{app} is using the Tailscale URL, and Tailscale gives one per computer. Recommended: use it in WorkStudio, which already includes {app} and the rest of the family. {app} stops publishing its own and your AI reaches everything with WorkStudio's URL.",
+  "Usar en WorkStudio (dar de baja la de {app})": "Use in WorkStudio (turn off {app}'s)",
+  "La URL de Tailscale no lleva puerto (https://tu-compu.tu-red.ts.net/…) y hay una sola por compu, así que la usa una app de la familia a la vez. Conviene que sea WorkStudio, que ya incluye a brain, Spaces y las demás. Si otra app la tiene, WorkStudio te pregunta antes de tomarla. El Funnel vive mientras WorkStudio está abierto. En Linux puede hacer falta, una vez: sudo tailscale set --operator=$USER": "The Tailscale URL has no port (https://your-computer.your-tailnet.ts.net/…) and there is one per computer, so one app of the family uses it at a time. Best if it's WorkStudio, which already includes brain, Spaces and the rest. If another app has it, WorkStudio asks before taking it. The Funnel lives while WorkStudio is open. On Linux you may need, once: sudo tailscale set --operator=$USER",
+  "La URL la tiene otra app": "Another app has the URL",
 };

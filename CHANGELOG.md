@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.12 — 2026-12-21
+
+- **The Tailscale URL works from cloud AIs.** URL access publishes on Funnel's port 443, so the URL has no port
+  (`https://<computer>.<tailnet>.ts.net/<token>/mcp`), like brain's. The URLs with `:8443` or `:10000` failed with
+  "not found" in Claude.ai and other cloud agents.
+- **One Tailscale URL for the whole family.** Tailscale gives one such URL per computer, so brain, Spaces and
+  WorkStudio take turns. If brain or Spaces has it, the card says which one and offers **Use in WorkStudio**: the
+  other app turns its own URL access off by itself, and since WorkStudio's URL already carries brain, Spaces and the
+  rest, your AI reaches everything with one URL. If another app takes it, WorkStudio turns its URL access off and says
+  who took it, with a button to take it back. The apps agree through `~/.workstudio-family/funnel.json`.
+
 ## 0.1.11 — 2026-12-21
 
 - **Model settings in the chat.** The gear at the top right of every chat (it replaces the ⋯ menu there) sets how a

@@ -31,6 +31,7 @@ export type RemoteStatus = {
   server_error: string;
   wanted_port: number;
   missing: string;
+  displaced_by: string;
   tools: { tailscale: boolean; ngrok: boolean; cloudflared: boolean };
   log: string[];
 };
@@ -84,6 +85,9 @@ const TEST_CODES: Record<string, string> = {
   bad_body: "La respuesta no es de un servidor MCP.",
 };
 
+/** Display name of an app of the family that can hold the Tailscale URL. */
+const APP_NAMES: Record<string, string> = { brain: "brain", spaces: "Spaces", openblocks: "OpenBlocks", workstudio: "WorkStudio" };
+
 function RemotePanel() {
   const t = useT();
   const toast = useStore((s) => s.toast);
@@ -124,7 +128,15 @@ function RemotePanel() {
       if (ok) toast(ok, "success");
     } catch (e) {
       const msg = String(e);
-      toast(MISSING[msg] ? t(MISSING[msg]) : msg, "error");
+      const kept = msg.startsWith("funnel_kept:") ? msg.slice("funnel_kept:".length) : "";
+      toast(
+        MISSING[msg]
+          ? t(MISSING[msg])
+          : kept
+            ? t("{app} no soltó la URL de Tailscale (puede ser una versión vieja). Apagá su acceso por URL a mano y volvé a probar.", { app: APP_NAMES[kept] ?? t("La otra app") })
+            : msg,
+        "error",
+      );
     } finally {
       setBusy("");
       refresh();
@@ -166,6 +178,8 @@ function RemotePanel() {
       setTest(null);
     });
 
+  const takeover = () => run("start", () => call("remote_start", { takeover: true }));
+  const takenBy = st.fatal.startsWith("funnel_taken:") ? st.fatal.slice("funnel_taken:".length) : "";
   const busyPort = st.server_error.startsWith("port_busy:") ? st.server_error.slice("port_busy:".length) : "";
   const phase = !st.enabled
     ? "off"
@@ -182,7 +196,7 @@ function RemotePanel() {
             : "ready";
   const phaseText: Record<string, string> = {
     off: t("Apagado"),
-    fatal: t("El túnel falló"),
+    fatal: takenBy ? t("La URL la tiene otra app") : t("El túnel falló"),
     server_error: busyPort ? t("Puerto ocupado") : t("El servidor no arranca"),
     action: t("Tailscale pide activar Funnel"),
     server: t("Arrancando el servidor…"),
@@ -204,6 +218,18 @@ function RemotePanel() {
           {(busy === "start" || busy === "stop") && <Loader2 className="spin" />}
           <Switch on={st.enabled} onChange={toggle} disabled={!!busy} label={t("Acceso por URL")} />
         </div>
+
+        {!st.enabled && st.displaced_by && (
+          <div className="col" style={{ gap: 6 }}>
+            <div className="warn-line">
+              <CircleAlert />{" "}
+              {t("{app} tomó la URL de Tailscale, así que el acceso por URL de WorkStudio se apagó: Tailscale da una sola URL por compu. WorkStudio ya incluye a las otras apps de la familia, así que con su URL tenés todo junto.", { app: APP_NAMES[st.displaced_by] ?? st.displaced_by })}
+            </div>
+            <button className="btn sm" style={{ alignSelf: "flex-start" }} disabled={!!busy} onClick={takeover}>
+              <RefreshCw /> {t("Volver a usarla en WorkStudio")}
+            </button>
+          </div>
+        )}
 
         {st.enabled && st.url && (
           <div className="col" style={{ gap: 8 }}>
@@ -278,17 +304,27 @@ function RemotePanel() {
         {st.enabled && st.wanted_port > 0 && !st.server_error && (
           <div className="small muted">{t("El puerto {w} lo usa otro programa, así que WorkStudio usa el {p}. La URL no cambia.", { w: st.wanted_port, p: st.port })}</div>
         )}
-        {st.enabled && phase === "fatal" && st.fatal === "funnel_ports_busy" && (
+        {st.enabled && phase === "fatal" && takenBy && (
           <div className="col" style={{ gap: 6 }}>
             <div className="warn-line">
-              <CircleAlert /> {t("Tailscale Funnel solo publica en los puertos 443, 8443 y 10000, y los tres los están usando otras apps (brain, OpenBlocks…). Apagá el acceso por URL de alguna o usá ngrok o Cloudflare para WorkStudio.")}
+              <CircleAlert />{" "}
+              {takenBy === "other"
+                ? t("La URL de Tailscale (el puerto 443) la está usando otro programa, y Tailscale da una sola por compu. Apagalo, o usá ngrok o Cloudflare para WorkStudio.")
+                : t("La URL de Tailscale la está usando {app}, y Tailscale da una sola por compu. Recomendado: usala en WorkStudio, que ya incluye a {app} y al resto de la familia. {app} deja de publicar la suya y tu IA se conecta a todo con la URL de WorkStudio.", { app: APP_NAMES[takenBy] ?? takenBy })}
             </div>
-            <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => run("start", () => call("remote_start"))}>
-              <RefreshCw /> {t("Reintentar")}
-            </button>
+            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+              {takenBy !== "other" && (
+                <button className="btn sm primary" disabled={!!busy} onClick={takeover}>
+                  {busy === "start" ? <Loader2 className="spin" /> : <Globe />} {t("Usar en WorkStudio (dar de baja la de {app})", { app: APP_NAMES[takenBy] ?? takenBy })}
+                </button>
+              )}
+              <button className="btn sm" disabled={!!busy} onClick={() => run("start", () => call("remote_start"))}>
+                <RefreshCw /> {t("Reintentar")}
+              </button>
+            </div>
           </div>
         )}
-        {st.enabled && phase === "fatal" && st.fatal !== "funnel_ports_busy" && (
+        {st.enabled && phase === "fatal" && !takenBy && (
           <div className="col" style={{ gap: 6 }}>
             <div className="warn-line">
               <CircleAlert /> {t("El túnel no puede abrir y reintentar solo no lo arregla. Revisá la sesión o el token y tocá Reintentar.")}
@@ -349,7 +385,7 @@ function RemotePanel() {
 
       {sel === "tailscale" && (
         <p className="small muted">
-          {t("WorkStudio publica en el puerto {p} de Funnel (brain usa el 443), así podés tener los dos a la vez; si ese puerto ya lo usa otra app, pasa solo al siguiente libre (8443, 10000 o 443). El Funnel vive mientras WorkStudio está abierto. En Linux puede hacer falta, una vez: sudo tailscale set --operator=$USER", { p: st.funnel_port })}
+          {t("La URL de Tailscale no lleva puerto (https://tu-compu.tu-red.ts.net/…) y hay una sola por compu, así que la usa una app de la familia a la vez. Conviene que sea WorkStudio, que ya incluye a brain, Spaces y las demás. Si otra app la tiene, WorkStudio te pregunta antes de tomarla. El Funnel vive mientras WorkStudio está abierto. En Linux puede hacer falta, una vez: sudo tailscale set --operator=$USER")}
         </p>
       )}
       {sel === "ngrok" && (

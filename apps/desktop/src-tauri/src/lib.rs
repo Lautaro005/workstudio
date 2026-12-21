@@ -463,8 +463,8 @@ async fn remote_save(changes: remote::Changes) -> R<()> {
 }
 
 #[tauri::command]
-async fn remote_start() -> R<()> {
-    tauri::async_runtime::spawn_blocking(remote::start)
+async fn remote_start(takeover: Option<bool>) -> R<()> {
+    tauri::async_runtime::spawn_blocking(move || remote::start(takeover.unwrap_or(false)))
         .await
         .map_err(e)?
         .map_err(e)

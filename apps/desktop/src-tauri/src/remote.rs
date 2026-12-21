@@ -20,11 +20,15 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 pub const DEFAULT_PORT: u16 = 8771;
-/// Tailscale Funnel port. brain uses 443, so both can be published from the same computer.
-pub const FUNNEL_PORT: u16 = 8443;
-/// The only ports Tailscale Funnel publishes, in the order WorkStudio tries them when one is taken
-/// (443 is brain's and 10000 OpenBlocks', so 8443 goes first).
-pub const FUNNEL_PORTS: &[u16] = &[8443, 10000, 443];
+/// Tailscale Funnel port: 443, so the URL carries no port (`https://<pc>.<tailnet>.ts.net/…`), like
+/// brain's. The other Funnel ports (8443, 10000) gave URLs that cloud AIs often couldn't reach.
+/// Tailscale gives one such URL per computer, so one app of the family publishes there at a time:
+/// see `funnel_holder` and the claim file.
+pub const FUNNEL_PORT: u16 = 443;
+/// This app's name in the claim file and in `funnel_taken:<app>`.
+const ME: &str = "workstudio";
+/// How long a takeover waits for the other app to let go of the Funnel.
+const TAKEOVER_WAIT: Duration = Duration::from_secs(20);
 /// How many ports after the saved one WorkStudio tries before asking the system for any free one.
 const PORT_TRIES: u16 = 30;
 /// A server that dies this soon after starting failed to start (port taken, broken install…).
@@ -127,14 +131,6 @@ pub fn pick_port(wanted: u16, fixed: bool, free: impl Fn(u16) -> bool) -> Result
         .ok_or(wanted)
 }
 
-/// The first Funnel port that neither another Funnel/Serve nor a failed try is using.
-pub fn pick_funnel_port(in_use: &[u16], failed: &[u16]) -> Option<u16> {
-    FUNNEL_PORTS
-        .iter()
-        .copied()
-        .find(|p| !in_use.contains(p) && !failed.contains(p))
-}
-
 /// Ports that Tailscale Serve/Funnel already publishes on this computer (any app, foreground or
 /// background), from `tailscale serve status --json`: every port under a `TCP` key.
 pub fn serve_ports(v: &serde_json::Value) -> Vec<u16> {
@@ -158,18 +154,133 @@ pub fn serve_ports(v: &serde_json::Value) -> Vec<u16> {
     out
 }
 
-fn tailscale_ports_in_use() -> Vec<u16> {
-    let Some(bin) = tool_path("tailscale") else {
-        return Vec::new();
-    };
+// ---------- one Tailscale URL for the whole family ----------
+//
+// brain, Spaces and WorkStudio all publish on Funnel port 443, and only one can hold it. The app
+// that takes it writes `~/.workstudio-family/funnel.json` (`{"owner": "<app>", "at": <ms>}`);
+// every app checks that file from its watchdog and, if another app claimed the Funnel after it
+// did, turns its own URL access off and says so on its card. That way taking the URL in one app
+// gives it up in the other without the apps talking to each other. brain and Spaces have the
+// same code (`remote.py`, `remote.rs`): keep the file, the names and the ports in step.
+
+/// The local port each app's URL server listens on, to tell who is behind a Funnel.
+pub fn app_of_port(port: u16, own: u16) -> Option<&'static str> {
+    match port {
+        p if p == own && own != 0 => Some(ME),
+        8770 => Some("brain"),
+        47991 => Some("spaces"),
+        47890 => Some("openblocks"),
+        8771..=8801 => Some("workstudio"),
+        _ => None,
+    }
+}
+
+/// The local ports that Serve/Funnel on port 443 proxies to (any app, foreground or background).
+pub fn proxies_443(v: &serde_json::Value) -> Vec<u16> {
+    let mut out = Vec::new();
+    fn walk(v: &serde_json::Value, out: &mut Vec<u16>) {
+        let Some(o) = v.as_object() else { return };
+        for (k, x) in o {
+            if k == "Web" {
+                for (host, web) in x.as_object().into_iter().flatten() {
+                    if !host.ends_with(":443") {
+                        continue;
+                    }
+                    let handlers = web.get("Handlers").and_then(|h| h.as_object());
+                    for h in handlers.into_iter().flatten().map(|(_, h)| h) {
+                        if let Some(p) =
+                            h.get("Proxy").and_then(|p| p.as_str()).and_then(proxy_port)
+                        {
+                            out.push(p);
+                        }
+                    }
+                }
+            } else {
+                walk(x, out);
+            }
+        }
+    }
+    walk(v, &mut out);
+    out
+}
+
+/// `http://127.0.0.1:8770/` → 8770.
+fn proxy_port(target: &str) -> Option<u16> {
+    let rest = target.split("://").last()?;
+    let hostport = rest.split('/').next()?;
+    hostport.rsplit(':').next()?.parse().ok()
+}
+
+/// Who publishes on Funnel port 443 now, from `tailscale serve status --json`: `None` = free,
+/// otherwise the app (`brain`, `spaces`, `workstudio`, `openblocks`), the claim's owner when the
+/// port says nothing, or `other`.
+pub fn funnel_holder(v: &serde_json::Value, own: u16, claim: Option<&Claim>) -> Option<String> {
+    if !serve_ports(v).contains(&443) {
+        return None;
+    }
+    let by_port = proxies_443(v).into_iter().find_map(|p| app_of_port(p, own));
+    Some(
+        by_port
+            .map(str::to_string)
+            .or_else(|| claim.map(|c| c.owner.clone()).filter(|o| !o.is_empty()))
+            .unwrap_or_else(|| "other".into()),
+    )
+}
+
+fn tailscale_holder(own: u16) -> Option<String> {
+    let bin = tool_path("tailscale")?;
     let mut cmd = Command::new(bin);
     cmd.args(["serve", "status", "--json"]);
     hide_window(&mut cmd);
-    cmd.output()
+    let out = cmd.output().ok()?;
+    let v = serde_json::from_slice::<serde_json::Value>(&out.stdout).ok()?;
+    funnel_holder(&v, own, read_claim().as_ref())
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Claim {
+    pub owner: String,
+    /// Unix time in milliseconds.
+    pub at: u64,
+}
+
+fn claim_path() -> PathBuf {
+    crate::paths::home()
+        .join(".workstudio-family")
+        .join("funnel.json")
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+pub fn read_claim() -> Option<Claim> {
+    std::fs::read_to_string(claim_path())
         .ok()
-        .and_then(|o| serde_json::from_slice::<serde_json::Value>(&o.stdout).ok())
-        .map(|v| serve_ports(&v))
-        .unwrap_or_default()
+        .and_then(|s| serde_json::from_str(&s).ok())
+}
+
+/// Marks the Funnel as WorkStudio's; returns the time written.
+fn write_claim() -> u64 {
+    let at = now_ms();
+    let c = Claim {
+        owner: ME.into(),
+        at,
+    };
+    if let Ok(s) = serde_json::to_string(&c) {
+        let _ = crate::paths::write_atomic(&claim_path(), &s);
+    }
+    at
+}
+
+/// Another app claimed the Funnel after we did (`mine` = when we claimed it; 0 = we never did).
+pub fn displaced_by(claim: Option<&Claim>, mine: u64) -> Option<String> {
+    let c = claim?;
+    (mine != 0 && c.owner != ME && !c.owner.is_empty() && c.at > mine).then(|| c.owner.clone())
 }
 
 /// A Tailscale line saying the Funnel port is taken by another Funnel/Serve.
@@ -349,7 +460,7 @@ pub fn fatal_in(line: &str, mode: &str) -> bool {
     }
 }
 
-/// `https://<computer>.<tailnet>.ts.net:8443` from `tailscale status --json`.
+/// `https://<computer>.<tailnet>.ts.net` from `tailscale status --json`.
 fn tailscale_base(funnel: u16) -> Option<String> {
     let bin = tool_path("tailscale")?;
     let mut cmd = Command::new(bin);
@@ -388,11 +499,12 @@ struct State {
     watchdog: bool,
     /// The local port the server really uses (0 = none yet).
     port: u16,
-    /// The Funnel port of the running tunnel, and the ones Tailscale said were taken.
+    /// The Funnel port of the running tunnel.
     funnel_port: u16,
-    funnel_taken: Vec<u16>,
-    /// A taken Funnel port was seen: open the tunnel again now, on the next port.
-    retry_tunnel: bool,
+    /// When WorkStudio claimed the Funnel (0 = it doesn't hold it).
+    claimed_at: u64,
+    /// The app that took the Funnel and so turned this URL access off.
+    displaced_by: Option<String>,
     /// Why the server can't start (a code the UI translates, or the last line of its log).
     server_error: Option<String>,
     server_fails: u32,
@@ -497,33 +609,21 @@ fn spawn_tunnel(st: &mut State, c: &Config, port: u16) -> anyhow::Result<()> {
     st.base = None;
     st.action_url = None;
     st.fatal = None;
-    st.retry_tunnel = false;
     if c.mode == "local" {
         return Ok(());
     }
     if c.mode == "tailscale" {
-        let in_use = tailscale_ports_in_use();
-        match pick_funnel_port(&in_use, &st.funnel_taken) {
-            Some(p) => {
-                if p != FUNNEL_PORT {
-                    push_log(
-                        st,
-                        &format!(
-                            "[workstudio] Funnel port {FUNNEL_PORT} is in use; publishing on {p}"
-                        ),
-                    );
-                }
-                st.funnel_port = p;
-            }
-            None => {
-                st.fatal = Some("funnel_ports_busy".into());
-                push_log(
-                    st,
-                    "[workstudio] Funnel ports 443, 8443 and 10000 are all in use by other apps",
-                );
-                return Ok(());
-            }
+        // Never take the Funnel from another app here: that is the user's choice (start(true)).
+        if let Some(o) = tailscale_holder(port).filter(|o| o != ME) {
+            st.fatal = Some(format!("funnel_taken:{o}"));
+            push_log(
+                st,
+                &format!("[workstudio] the Tailscale URL (port 443) is in use by {o}"),
+            );
+            return Ok(());
         }
+        st.funnel_port = FUNNEL_PORT;
+        st.claimed_at = write_claim();
     }
     let mut cmd =
         tunnel_command(c, port, st.funnel_port).ok_or_else(|| anyhow::anyhow!("no tunnel"))?;
@@ -569,11 +669,7 @@ fn spawn_tunnel(st: &mut State, c: &Config, port: u16) -> anyhow::Result<()> {
                 }
                 push_log(&mut st, &line);
                 if mode == "tailscale" && port_taken_in(&line) {
-                    let p = st.funnel_port;
-                    if !st.funnel_taken.contains(&p) {
-                        st.funnel_taken.push(p);
-                    }
-                    st.retry_tunnel = true;
+                    st.fatal = Some("funnel_taken:other".into());
                     continue;
                 }
                 if let Some(u) = url_in(&line, &mode) {
@@ -595,7 +691,9 @@ fn spawn_tunnel(st: &mut State, c: &Config, port: u16) -> anyhow::Result<()> {
 }
 
 /// Starts (or restarts) the server and the tunnel and remembers that the access is on.
-pub fn start() -> anyhow::Result<()> {
+/// `takeover`: with Tailscale, take the URL from the app of the family that has it (it lets go of
+/// it on its own when it sees the claim); without it, a taken URL shows on the card instead.
+pub fn start(takeover: bool) -> anyhow::Result<()> {
     let mut c = ensure_token()?;
     anyhow::ensure!(MODES.contains(&c.mode.as_str()), "unknown mode {}", c.mode);
     if let Some(code) = missing(&c) {
@@ -607,14 +705,18 @@ pub fn start() -> anyhow::Result<()> {
         let mut st = state().lock().unwrap();
         st.generation += 1;
         st.log.clear();
-        st.funnel_taken.clear();
         st.server_fails = 0;
         st.server_error = None;
         st.fatal = None;
+        st.displaced_by = None;
+        st.claimed_at = 0;
         (st.server.take(), st.tunnel.take())
     };
     stop_child(tunnel);
     stop_child(server);
+    if takeover && c.mode == "tailscale" {
+        take_funnel()?;
+    }
     let mut st = state().lock().unwrap();
     if !st.watchdog {
         st.watchdog = true;
@@ -628,12 +730,32 @@ pub fn start() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Claims the Funnel and waits until the app that had it lets go (its watchdog sees the claim).
+fn take_funnel() -> anyhow::Result<()> {
+    let Some(other) = tailscale_holder(0).filter(|o| o != ME) else {
+        return Ok(());
+    };
+    write_claim();
+    let until = Instant::now() + TAKEOVER_WAIT;
+    while Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(1000));
+        if tailscale_holder(0).filter(|o| o != ME).is_none() {
+            return Ok(());
+        }
+    }
+    // An older version of that app doesn't know the claim: the user turns it off there.
+    anyhow::bail!("funnel_kept:{other}")
+}
+
 /// Turns the access off (and remembers it).
 pub fn stop() -> anyhow::Result<()> {
     let mut c = load();
     c.enabled = false;
     save(&c)?;
     shutdown();
+    if read_claim().map(|c| c.owner == ME).unwrap_or(false) {
+        let _ = std::fs::remove_file(claim_path());
+    }
     Ok(())
 }
 
@@ -646,6 +768,7 @@ pub fn shutdown() {
         st.action_url = None;
         st.port = 0;
         st.server_error = None;
+        st.claimed_at = 0;
         (st.server.take(), st.tunnel.take())
     };
     stop_child(tunnel);
@@ -656,7 +779,7 @@ pub fn shutdown() {
 pub fn boot() {
     if load().enabled {
         std::thread::spawn(|| {
-            if let Err(e) = start() {
+            if let Err(e) = start(false) {
                 eprintln!("remote: {e}");
             }
         });
@@ -709,6 +832,21 @@ fn watchdog() {
         if !c.enabled {
             continue;
         }
+        let mine = state().lock().unwrap().claimed_at;
+        if let Some(app) = displaced_by(read_claim().as_ref(), mine) {
+            // Another app of the family took the Tailscale URL: let go of it and say so.
+            let mut c = c;
+            c.enabled = false;
+            let _ = save(&c);
+            shutdown();
+            let mut st = state().lock().unwrap();
+            push_log(
+                &mut st,
+                &format!("[workstudio] {app} took the Tailscale URL: URL access is off"),
+            );
+            st.displaced_by = Some(app);
+            continue;
+        }
         let mut st = state().lock().unwrap();
         let old = |t: Option<Instant>| {
             t.map(|t| t.elapsed() > Duration::from_secs(30))
@@ -758,18 +896,9 @@ fn watchdog() {
             && port != 0
             && st.fatal.is_none()
             && missing(&c).is_none()
-            && (restart_tunnel
-                || st.retry_tunnel
-                || (exited(&mut st.tunnel) && old(st.tunnel_started)))
+            && (restart_tunnel || (exited(&mut st.tunnel) && old(st.tunnel_started)))
         {
-            if st.retry_tunnel {
-                push_log(
-                    &mut st,
-                    "[workstudio] that Funnel port is taken; trying the next one",
-                );
-            } else {
-                push_log(&mut st, "[workstudio] opening the tunnel again");
-            }
+            push_log(&mut st, "[workstudio] opening the tunnel again");
             let t = st.tunnel.take();
             drop(st);
             stop_child(t);
@@ -812,6 +941,8 @@ pub struct Status {
     /// The port the user (or the default) asked for, when the server had to use another one.
     pub wanted_port: u16,
     pub missing: String,
+    /// The app of the family that took the Tailscale URL and so turned this access off.
+    pub displaced_by: String,
     pub tools: Tools,
     pub log: Vec<String>,
 }
@@ -837,6 +968,7 @@ pub fn status() -> Status {
         live_port,
         funnel,
         server_error,
+        displaced,
     ) = {
         let mut st = state().lock().unwrap();
         let s = !exited(&mut st.server);
@@ -857,6 +989,7 @@ pub fn status() -> Status {
             st.port,
             st.funnel_port,
             st.server_error.clone().unwrap_or_default(),
+            st.displaced_by.clone().unwrap_or_default(),
         )
     };
     let port = if live_port != 0 { live_port } else { wanted };
@@ -909,6 +1042,7 @@ pub fn status() -> Status {
         server_error,
         wanted_port: if port != wanted { wanted } else { 0 },
         missing: missing(&c).unwrap_or("").into(),
+        displaced_by: displaced,
         tools: Tools {
             tailscale: tool_path("tailscale").is_some(),
             ngrok: tool_path("ngrok").is_some(),
@@ -955,7 +1089,7 @@ pub fn update(ch: Changes) -> anyhow::Result<()> {
     save(&c)?;
     if c.enabled {
         // read_only is read on every request; everything else needs a new server or tunnel.
-        start()?;
+        start(false)?;
     }
     Ok(())
 }
@@ -1068,11 +1202,11 @@ mod tests {
     fn urls_from_tunnel_output() {
         assert_eq!(
             url_in(
-                "Available on the internet:\nhttps://pc.tail1234.ts.net:8443/",
+                "Available on the internet:\nhttps://pc.tail1234.ts.net/",
                 "tailscale"
             )
             .as_deref(),
-            Some("https://pc.tail1234.ts.net:8443")
+            Some("https://pc.tail1234.ts.net")
         );
         assert_eq!(
             url_in(
@@ -1129,11 +1263,58 @@ mod tests {
     }
 
     #[test]
-    fn funnel_ports_skip_the_ones_in_use() {
-        assert_eq!(pick_funnel_port(&[], &[]), Some(8443));
-        assert_eq!(pick_funnel_port(&[443, 8443], &[]), Some(10000));
-        assert_eq!(pick_funnel_port(&[443], &[8443]), Some(10000));
-        assert_eq!(pick_funnel_port(&[443, 8443, 10000], &[]), None);
+    fn who_holds_the_tailscale_url() {
+        let none = serde_json::json!({});
+        assert_eq!(funnel_holder(&none, 0, None), None);
+        // brain in the foreground, on 443.
+        let brain = serde_json::json!({"Foreground": {"abc": {
+            "TCP": {"443": {"HTTPS": true}},
+            "Web": {"pc.tail.ts.net:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8770"}}}},
+            "AllowFunnel": {"pc.tail.ts.net:443": true}
+        }}});
+        assert_eq!(funnel_holder(&brain, 0, None).as_deref(), Some("brain"));
+        // Our own server on a moved port.
+        let ws = serde_json::json!({
+            "TCP": {"443": {"HTTPS": true}},
+            "Web": {"pc.tail.ts.net:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:9123/"}}}}
+        });
+        assert_eq!(
+            funnel_holder(&ws, 9123, None).as_deref(),
+            Some("workstudio")
+        );
+        let claim = Claim {
+            owner: "spaces".into(),
+            at: 1,
+        };
+        assert_eq!(
+            funnel_holder(&ws, 0, Some(&claim)).as_deref(),
+            Some("spaces")
+        );
+        assert_eq!(funnel_holder(&ws, 0, None).as_deref(), Some("other"));
+        // Another Funnel port doesn't take ours.
+        let other_port = serde_json::json!({"TCP": {"8443": {"HTTPS": true}}});
+        assert_eq!(funnel_holder(&other_port, 0, None), None);
+    }
+
+    #[test]
+    fn a_newer_claim_from_another_app_lets_go() {
+        let c = |owner: &str, at| Claim {
+            owner: owner.into(),
+            at,
+        };
+        assert_eq!(
+            displaced_by(Some(&c("brain", 20)), 10).as_deref(),
+            Some("brain")
+        );
+        assert_eq!(displaced_by(Some(&c("brain", 5)), 10), None);
+        assert_eq!(displaced_by(Some(&c("workstudio", 20)), 10), None);
+        // Never held it: nothing to let go of.
+        assert_eq!(displaced_by(Some(&c("brain", 20)), 0), None);
+        assert_eq!(displaced_by(None, 10), None);
+    }
+
+    #[test]
+    fn serve_ports_and_taken_lines() {
         let v = serde_json::json!({
             "TCP": {"443": {"HTTPS": true}},
             "Web": {"pc.tail.ts.net:443": {}},

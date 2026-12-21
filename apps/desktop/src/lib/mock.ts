@@ -60,8 +60,8 @@ let statuses = [
 ];
 
 let remote = {
-  enabled: false, mode: "tailscale", read_only: true, port: 8771, funnel_port: 8443, has_ngrok_token: false, ngrok_domain: "", has_cf_token: false, cf_hostname: "",
-  server_running: false, server_ready: false, tunnel_running: false, url: "", local_url: "http://127.0.0.1:8771/3f9c…a71e/mcp", action_url: "", fatal: "", server_error: "", wanted_port: 0, missing: "",
+  enabled: false, mode: "tailscale", read_only: true, port: 8771, funnel_port: 443, has_ngrok_token: false, ngrok_domain: "", has_cf_token: false, cf_hostname: "",
+  server_running: false, server_ready: false, tunnel_running: false, url: "", local_url: "http://127.0.0.1:8771/3f9c…a71e/mcp", action_url: "", fatal: "", server_error: "", wanted_port: 0, missing: "", displaced_by: "",
   tools: { tailscale: true, ngrok: false, cloudflared: true }, log: [] as string[],
 };
 let notes = [
@@ -359,7 +359,7 @@ export const mock = {
         remote = { ...remote, ...(a.changes.mode ? { mode: a.changes.mode } : {}), ...(a.changes.read_only !== undefined ? { read_only: a.changes.read_only } : {}) };
         return null;
       case "remote_start":
-        remote = { ...remote, enabled: true, server_running: true, server_ready: true, tunnel_running: true, url: "https://mac-studio.tail1234.ts.net:8443/3f9c…a71e/mcp", log: ["Available on the internet:", "", "https://mac-studio.tail1234.ts.net:8443/", "|-- proxy http://127.0.0.1:8771"] };
+        remote = { ...remote, enabled: true, server_running: true, server_ready: true, tunnel_running: true, url: "https://mac-studio.tail1234.ts.net/3f9c…a71e/mcp", log: ["Available on the internet:", "", "https://mac-studio.tail1234.ts.net/", "|-- proxy http://127.0.0.1:8771"] };
         return null;
       case "remote_stop":
         remote = { ...remote, enabled: false, url: "" };

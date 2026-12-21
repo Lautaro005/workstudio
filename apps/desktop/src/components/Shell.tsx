@@ -82,8 +82,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
           {name.slice(0, 1).toUpperCase()}
         </div>
         <div className="me-text">
-          <b>{name}</b>
-          <span className="muted">{t("Local · {n} activas", { n: Object.values(statuses).filter((s) => s.running).length })}</span>
+          <b className="ellipsis">{name}</b>
         </div>
         <button className="icon-btn sm me-toggle" onClick={onToggle} title={collapsed ? t("Expandir") : t("Contraer")} aria-label={collapsed ? t("Expandir") : t("Contraer")}>
           {collapsed ? <ChevronsRight /> : <ChevronsLeft />}

@@ -5,7 +5,7 @@ import {
   CheckIcon, ChecksIcon, CaretDownIcon, CaretDoubleLeftIcon, CaretDoubleRightIcon, WarningCircleIcon, CheckCircleIcon, ColumnsIcon, CopyIcon, CpuIcon,
   DownloadSimpleIcon, ArrowSquareOutIcon, FileCodeIcon, FolderOpenIcon, DiamondIcon, GitBranchIcon, GlobeSimpleIcon, DotsNineIcon, HouseSimpleIcon, InfoIcon,
   TranslateIcon, SquaresFourIcon, LinkSimpleIcon, TreeStructureIcon, CircleNotchIcon, ArrowsOutSimpleIcon, ChatCircleIcon, NotePencilIcon, ArrowsInSimpleIcon,
-  MonitorIcon, MoonIcon, DotsThreeIcon, CursorIcon, NotebookIcon, PlayIcon, PlugIcon, PlusIcon, ArrowsClockwiseIcon, ArrowClockwiseIcon, RowsIcon,
+  MonitorIcon, MoonIcon, DotsThreeIcon, CursorIcon, NotebookIcon, PlayIcon, PlugIcon, PlusIcon, ArrowsClockwiseIcon, ArrowClockwiseIcon, ArrowCounterClockwiseIcon, RowsIcon,
   MagnifyingGlassIcon, HardDrivesIcon, GearSixIcon, SparkleIcon, StopIcon, TerminalWindowIcon, SunIcon, TrashIcon, LinkBreakIcon, WrenchIcon, XIcon,
   SlidersHorizontalIcon, EyeIcon, EyeSlashIcon, PaperclipIcon, FolderSimpleIcon, FolderSimplePlusIcon, LightningIcon, AtIcon, PencilSimpleIcon,
   CaretRightIcon, ImageIcon, FilePdfIcon, FileIcon, FileTextIcon, CodeIcon, BrowserIcon, LockSimpleIcon, FoldersIcon, ChatsCircleIcon, BookOpenIcon,
@@ -78,6 +78,7 @@ export const Plug = mk(PlugIcon);
 export const Plus = mk(PlusIcon);
 export const RefreshCw = mk(ArrowsClockwiseIcon);
 export const RotateCw = mk(ArrowClockwiseIcon);
+export const RotateCcw = mk(ArrowCounterClockwiseIcon);
 export const Rows3 = mk(RowsIcon);
 export const Search = mk(MagnifyingGlassIcon);
 export const Server = mk(HardDrivesIcon);

@@ -78,7 +78,7 @@
 <p>Opciones (después de <code>sh -s --</code>):</p>
 <div class="table-scroll"><table>
 <tr><th>Opción</th><th>Qué hace</th></tr>
-<tr><td><code>--all</code></td><td>Instala también brain, Lumina, OpenCue y OpenBlocks.</td></tr>
+<tr><td><code>--all</code></td><td>Instala también brain, Lumina, OpenCue, OpenBlocks y Spaces.</td></tr>
 <tr><td><code>--with brain,lumina</code></td><td>Instala solo esas apps además de WorkStudio.</td></tr>
 <tr><td><code>--user</code></td><td>macOS: instala en <code>~/Applications</code> en vez de <code>/Applications</code>.</td></tr>
 <tr><td><code>--build</code></td><td>Compila desde el código en vez de bajar una versión (necesita git, Node y Rust).</td></tr>
@@ -101,7 +101,7 @@
 <p>Options (after <code>sh -s --</code>):</p>
 <div class="table-scroll"><table>
 <tr><th>Option</th><th>What it does</th></tr>
-<tr><td><code>--all</code></td><td>Also installs brain, Lumina, OpenCue and OpenBlocks.</td></tr>
+<tr><td><code>--all</code></td><td>Also installs brain, Lumina, OpenCue, OpenBlocks and Spaces.</td></tr>
 <tr><td><code>--with brain,lumina</code></td><td>Installs only those apps besides WorkStudio.</td></tr>
 <tr><td><code>--user</code></td><td>macOS: installs into <code>~/Applications</code> instead of <code>/Applications</code>.</td></tr>
 <tr><td><code>--build</code></td><td>Builds from source instead of downloading a release (needs git, Node and Rust).</td></tr>
@@ -153,6 +153,7 @@
 <tr><td><b>Lumina</b></td><td>Notas de reuniones y clases: transcribe en tu compu y escribe notas con resumen.</td><td><code>http://127.0.0.1:47770</code>, dentro de WorkStudio</td><td><code>lumina__*</code></td></tr>
 <tr><td><b>OpenCue</b></td><td>Agentes personales con memoria, email, computadora propia y automatizaciones.</td><td>Su propia ventana</td><td><code>opencue__*</code> (elegís el agente en MCP)</td></tr>
 <tr><td><b>OpenBlocks</b></td><td>Notas en bloques sobre una carpeta de Markdown (como Notion y Obsidian). Es el <i>second brain</i> del chat.</td><td><code>http://127.0.0.1:47880</code>, dentro de WorkStudio</td><td><code>openblocks__*</code></td></tr>
+<tr><td><b>Spaces</b></td><td>Mini apps que crea, prueba y usa una IA (estáticas, Gradio, Streamlit, Node, Docker o herramientas), como Hugging Face Spaces pero local.</td><td><code>http://127.0.0.1:47990</code>, dentro de WorkStudio</td><td><code>spaces__*</code></td></tr>
 </table></div>
 <p>Cada app tiene una página de detalles con su estado, versión, comandos para iniciarla o actualizarla y su servidor MCP. Para brain y Lumina podés marcar que se abran directamente dentro de WorkStudio; usan las mismas preferencias que su propia ventana.</p>
 <p>El lanzador de apps (el ícono de grilla arriba a la derecha) abre cualquier app con un clic.</p>
@@ -165,6 +166,7 @@
 <tr><td><b>Lumina</b></td><td>Meeting and class notes: transcribes on your computer and writes notes with a summary.</td><td><code>http://127.0.0.1:47770</code>, inside WorkStudio</td><td><code>lumina__*</code></td></tr>
 <tr><td><b>OpenCue</b></td><td>Personal agents with memory, email, their own computer and automations.</td><td>Its own window</td><td><code>opencue__*</code> (pick the agent in MCP)</td></tr>
 <tr><td><b>OpenBlocks</b></td><td>Block notes on a folder of Markdown (like Notion and Obsidian). It is the chat's <i>second brain</i>.</td><td><code>http://127.0.0.1:47880</code>, inside WorkStudio</td><td><code>openblocks__*</code></td></tr>
+<tr><td><b>Spaces</b></td><td>Mini apps an AI creates, tests and uses (static, Gradio, Streamlit, Node, Docker or tools), like Hugging Face Spaces but local.</td><td><code>http://127.0.0.1:47990</code>, inside WorkStudio</td><td><code>spaces__*</code></td></tr>
 </table></div>
 <p>Each app has a details page with its status, version, commands to start or update it and its MCP server. brain and Lumina can be set to open straight inside WorkStudio; they use the same preferences as their own window.</p>
 <p>The app launcher (the grid icon at the top right) opens any app in one click.</p>
@@ -241,7 +243,7 @@
 <section id="chat">
 <div data-l="es">
 <h2>Chat</h2>
-<p>Un chat sobre los modelos que ya tenés. Elegís el modelo arriba y, con las pastillas, qué herramientas puede usar: <b>brain</b>, <b>Lumina</b>, <b>OpenBlocks</b> y <b>Web</b> (búsqueda y lectura de páginas propias de WorkStudio).</p>
+<p>Un chat sobre los modelos que ya tenés. Elegís el modelo arriba y, con las pastillas, qué herramientas puede usar: <b>brain</b>, <b>Lumina</b>, <b>OpenBlocks</b>, <b>Spaces</b> y <b>Web</b> (búsqueda y lectura de páginas propias de WorkStudio).</p>
 <div class="table-scroll"><table>
 <tr><th>Modelo</th><th>Cuáles aparecen</th><th>Cómo corre</th></tr>
 <tr><td>Claude Code</td><td>Opus, Sonnet y Haiku <i>latest</i>, y las versiones: Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.1, Opus 5, Sonnet 5, Opus 4.8 a 4.5, Sonnet 4.6 y 4.5, Haiku 4.5.</td><td><code>claude -p</code> con tu sesión y solo el servidor <code>workstudio</code>; herramientas de archivos solo con carpeta o adjuntos.</td></tr>
@@ -261,6 +263,8 @@
 <li><b>Archivos y fotos</b>: con <b>+</b>, arrastrando o pegando. Los de texto van en el mensaje; las imágenes llegan a los modelos que las aceptan.</li>
 <li><b>Skills</b>: WorkStudio detecta las de todas tus herramientas y las muestra <b>separadas con títulos</b>: <i>WorkStudio</i> (<code>~/.workstudio/skills</code>), <i>OpenBlocks</i> (las de second brain que trae WorkStudio y las de <code>skills/</code> de tu vault), <i>Claude Code</i> (<code>~/.claude/skills</code>) y <i>sus plugins</i>, <i>Codex</i> (<code>~/.codex/skills</code>, <code>~/.agents/skills</code>), <i>Gemini</i>, <i>OpenCue</i>, <i>brain</i> (<code>skills/</code> de su vault) y las de la carpeta de trabajo. Escribí <b>/</b> para ver la lista y seguí escribiendo para buscar por nombre, descripción o título; con las flechas y Enter la activás. Todas las listas de skills (el menú <b>+ → Skills</b>, las skills fijas de un proyecto, el administrador, las automatizaciones y Ajustes → Chat) tienen un <b>buscador</b>. En Ajustes → Chat podés apagar las que no uses.</li>
 <li><b>OpenBlocks como second brain</b>: con la pastilla OpenBlocks, el modelo lee primero el mapa <code>AGENTS</code> de tu vault, abre solo las carpetas que indica, guarda <i>insights</i> (no datos crudos), mantiene fija la estructura y sigue la regla «el negocio primero». Está basado en la guía de second brain de Ben AI; las skills <code>/second-brain-setup</code>, <code>/second-brain-operator</code> y <code>/second-brain-optimizer</code> lo arman, lo actualizan y lo limpian.</li>
+<li><b>Ajustes del modelo</b> (engranaje arriba a la derecha del chat): para Ollama y llama.cpp elegís si piensa (Auto, Sí, No, y el esfuerzo en modelos como gpt-oss), temperatura, Top P, Min P, Top K, penalización por repetir, máximo de tokens, semilla y si usa herramientas. Lo vacío queda como lo trae el modelo; se guarda en el chat y con «Usar en chats nuevos» queda como predeterminado.</li>
+<li><b>Opciones de cada chat</b>: clic derecho sobre un chat de la lista (o sus tres puntos) para abrirlo, renombrarlo, moverlo a un proyecto o borrarlo.</li>
 <li><b>Agentes de OpenCue</b>: escribí <b>@</b> y el nombre para mandarle ese mensaje a un agente.</li>
 <li><b>Artefactos</b>: documentos, páginas web, código, imágenes SVG, diagramas Mermaid y tablas CSV se abren en un panel al costado, con vista previa, código, versiones, copiar y descargar (también <b>como PDF</b>, con el diálogo de impresión del navegador). El botón <b>Artefactos</b> del chat lista los de ese chat, y <b>Chat → Artefactos</b> junta los de todos los chats, por tipo y con buscador. Las páginas corren aisladas; el panel muestra los <b>problemas que detecta</b> (errores del script, botones que no hacen nada, ids que no existen, texto de relleno) y <b>Pedir que lo arregle</b> se los manda al modelo, que puede cambiar solo las líneas necesarias (parches SEARCH/REPLACE) en vez de reescribir todo el archivo.</li>
 <li><b>Autocompact</b>: con Ollama y llama.cpp, WorkStudio lee el contexto con el que el modelo está cargado: en llama.cpp, el que le diste en su app (si el modelo no está cargado, lo carga y lo lee); en Ollama, el del modelo cargado o hasta 16k. Las herramientas y los archivos del proyecto se achican para dejar lugar a la conversación. Cuando la conversación no entra, el mismo modelo resume los mensajes más viejos y el chat lo avisa. Pasando el mouse por el anillo al lado del modelo ves los tokens usados y el total, y desde cuántos se resume. Con Claude Code, Codex y Gemini el anillo muestra su ventana (200k, 272k, 1M). Un mensaje que no entra ni solo no se manda: el chat explica qué hacer.</li>
@@ -270,7 +274,7 @@
 </div>
 <div data-l="en">
 <h2>Chat</h2>
-<p>A chat over the models you already have. Pick the model at the top and, with the pills, which tools it can use: <b>brain</b>, <b>Lumina</b>, <b>OpenBlocks</b> and <b>Web</b> (WorkStudio's own search and page reader).</p>
+<p>A chat over the models you already have. Pick the model at the top and, with the pills, which tools it can use: <b>brain</b>, <b>Lumina</b>, <b>OpenBlocks</b>, <b>Spaces</b> and <b>Web</b> (WorkStudio's own search and page reader).</p>
 <div class="table-scroll"><table>
 <tr><th>Model</th><th>What shows up</th><th>How it runs</th></tr>
 <tr><td>Claude Code</td><td>Opus, Sonnet and Haiku <i>latest</i>, plus the versions: Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.1, Opus 5, Sonnet 5, Opus 4.8 to 4.5, Sonnet 4.6 and 4.5, Haiku 4.5.</td><td><code>claude -p</code> with your login and only the <code>workstudio</code> server; file tools only with a folder or attachments.</td></tr>
@@ -290,6 +294,8 @@
 <li><b>Files and photos</b>: with <b>+</b>, drag and drop or paste. Text files go into the message; images reach the models that accept them.</li>
 <li><b>Skills</b>: WorkStudio finds the ones from all your tools and lists them <b>under titles</b>: <i>WorkStudio</i> (<code>~/.workstudio/skills</code>), <i>OpenBlocks</i> (the second-brain ones WorkStudio ships plus your vault's <code>skills/</code>), <i>Claude Code</i> (<code>~/.claude/skills</code>) and <i>its plugins</i>, <i>Codex</i> (<code>~/.codex/skills</code>, <code>~/.agents/skills</code>), <i>Gemini</i>, <i>OpenCue</i>, <i>brain</i> (its vault's <code>skills/</code>) and the working folder's. Type <b>/</b> to see the list and keep typing to search by name, description or title; arrows and Enter turn one on. Every list of skills (the <b>+ → Skills</b> menu, a project's pinned skills, the manager, automations and Settings → Chat) has a <b>search box</b>. In Settings → Chat you can turn off the ones you don't use.</li>
 <li><b>OpenBlocks as a second brain</b>: with the OpenBlocks pill on, the model reads your vault's <code>AGENTS</code> map first, opens only the folders it points to, saves <i>insights</i> (not raw data), keeps the structure fixed and follows a "business first" rule. It is based on Ben AI's second-brain guide; the <code>/second-brain-setup</code>, <code>/second-brain-operator</code> and <code>/second-brain-optimizer</code> skills build, update and clean it.</li>
+<li><b>Model settings</b> (the gear at the top right of the chat): for Ollama and llama.cpp you choose whether it thinks (Auto, Yes, No, and the effort for models like gpt-oss), temperature, Top P, Min P, Top K, repeat penalty, max tokens, seed and whether it uses tools. Empty fields keep the model's defaults; it is saved in the chat, and "Use in new chats" makes it the default.</li>
+<li><b>Chat options</b>: right-click a chat in the list (or its three dots) to open, rename, move to a project or delete it.</li>
 <li><b>OpenCue agents</b>: type <b>@</b> and the name to hand that message to an agent.</li>
 <li><b>Artifacts</b>: documents, web pages, code, SVG images, Mermaid diagrams and CSV tables open in a side panel, with preview, code, versions, copy and download (also <b>as PDF</b>, through the browser's print dialog). The <b>Artifacts</b> button in the chat lists that chat's ones, and <b>Chat → Artifacts</b> gathers every artifact of every chat, by kind and with search. Pages run sandboxed; the panel lists the <b>problems it finds</b> (script errors, buttons wired to nothing, ids that don't exist, filler text) and <b>Ask to fix it</b> sends them to the model, which can change only the lines it needs (SEARCH/REPLACE patches) instead of rewriting the whole file.</li>
 <li><b>Autocompact</b>: with Ollama and llama.cpp, WorkStudio reads the context the model is loaded with: in llama.cpp, the one you gave it in its app (if the model isn't loaded, it loads it and reads it); in Ollama, the loaded model's or up to 16k. Tools and project files shrink to leave room for the conversation. When the conversation outgrows it, the same model summarizes the oldest messages and the chat says so. Hovering the ring next to the model shows the tokens used and the total, and from how many it summarizes. With Claude Code, Codex and Gemini the ring shows their window (200k, 272k, 1M). A message that can't fit even alone isn't sent: the chat explains what to do.</li>

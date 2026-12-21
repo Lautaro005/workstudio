@@ -16,7 +16,7 @@ macOS / Linux:
 curl -fsSL https://raw.githubusercontent.com/Lautaro005/workstudio/main/install.sh | sh
 ```
 
-With brain, Lumina, OpenCue and OpenBlocks too:
+With brain, Lumina, OpenCue, OpenBlocks and Spaces too:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Lautaro005/workstudio/main/install.sh | sh -s -- --all
@@ -77,6 +77,7 @@ HTTP servers you add are passed next to it, as they are. The servers it carries:
 | Lumina | `lumina mcp` |
 | OpenCue | `opencue mcp-serve --agent <id>` (pick the agent in MCP) |
 | OpenBlocks | `openblocks mcp` |
+| Spaces | `spaces mcp` |
 
 ### The chat
 
@@ -187,7 +188,7 @@ Rust checks (what CI runs): `cargo fmt --check`, `cargo clippy --all-targets -- 
 
 Stack: Tauri 2 + Rust (portable-pty, ureq, toml_edit) and React 19 + TypeScript + zustand + xterm.js. Same family
 pattern as [brain](https://github.com/Lautaro005/brain), [OpenCue](https://github.com/Lautaro005/opencue) and
-[Lumina](https://github.com/Lautaro005/lumina) and [OpenBlocks](https://github.com/Lautaro005/openblocks).
+[Lumina](https://github.com/Lautaro005/lumina), [OpenBlocks](https://github.com/Lautaro005/openblocks) and [Spaces](https://github.com/Lautaro005/Spaces).
 
 ## Releasing
 

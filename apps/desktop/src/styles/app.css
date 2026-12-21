@@ -188,7 +188,8 @@ a { color: var(--clay); text-decoration: none; }
 .collapsed .nav-item.active::before { left: -8px; }
 .avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--olive); color: var(--on-accent); display: grid; place-items: center; font-weight: 700; font-size: 12.5px; flex-shrink: 0; }
 .me-text { font-size: 12.5px; line-height: 1.25; min-width: 0; }
-.me-text b { font-weight: 650; display: block; }
+.me-text { display: flex; align-items: center; min-height: 30px; flex: 1; }
+.me-text b { font-weight: 650; display: block; font-size: 13px; line-height: 30px; }
 
 .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
 .topbar {
@@ -1078,3 +1079,36 @@ input.rename.title { flex: 0 1 360px; font-size: 14px; font-weight: 650; }
 @media (max-width: 1100px) {
   .app-prefs-head, .app-prefs-row { grid-template-columns: minmax(0, 1fr) 112px 112px; }
 }
+
+/* Chat: menu of a chat in the list (right click or ⋯) */
+.chat-item.menu-open { background: var(--card); }
+.chat-item.menu-open .icon-btn { opacity: 1; }
+.chat-menu { min-width: 220px; max-width: 280px; z-index: 120; }
+.chat-menu-projects { max-height: 200px; overflow: auto; }
+.chat-menu .menu-item:focus-visible { outline: none; background: var(--paper-sunk); color: var(--ink); }
+
+/* Chat: gear with the local model's settings */
+.gear-btn { position: relative; }
+.gear-dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--clay); box-shadow: 0 0 0 2px var(--card); }
+.model-settings { right: 0; top: 34px; width: 340px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; max-height: min(620px, calc(100vh - 120px)); overflow: auto; }
+.ms-head { display: flex; align-items: center; gap: 8px; }
+.ms-head b { font-size: 13.5px; }
+.ms-note { font-size: 12px; color: var(--ink-3); background: var(--paper-sunk); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; line-height: 1.45; }
+.ms-body { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.ms-body:disabled { opacity: 0.5; }
+.ms-row { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+.ms-row.sub { margin-top: -4px; }
+.ms-label { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; font-weight: 650; color: var(--ink-2); min-width: 0; }
+.ms-label .hint { font-size: 11.5px; font-weight: 500; color: var(--ink-3); line-height: 1.35; }
+.ms-slider { display: flex; flex-direction: column; gap: 4px; }
+.ms-ctl { display: flex; align-items: center; gap: 8px; }
+.ms-ctl input[type="range"] { flex: 1; accent-color: var(--olive); min-width: 0; }
+.ms-ctl input[type="range"].unset { opacity: 0.45; }
+.ms-val { width: 38px; text-align: right; font-size: 12px; color: var(--ink-2); }
+.ms-ctl .icon-btn.xs { width: 22px; height: 22px; }
+.ms-ctl .icon-btn.xs svg { width: 13px; height: 13px; }
+.ms-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ms-num { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; font-weight: 650; color: var(--ink-2); }
+.ms-num input { width: 100%; box-sizing: border-box; height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--card); font-size: 12.5px; min-width: 0; color: var(--ink); }
+.ms-num input:focus { outline: none; border-color: var(--clay); }
+.ms-foot { display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }

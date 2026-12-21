@@ -173,10 +173,10 @@ function LlamaCppCard({ hidden, setHidden }: { hidden: Set<string>; setHidden: (
           <b>{t("Herramientas de la familia WorkStudio")}</b>
           <small>
             {mcp && !mcp.supported
-              ? t("Tu llama-server no tiene --mcp-servers-config todavía: actualizá llama.cpp para que Llama Chat use brain, Lumina, OpenBlocks y OpenCue.")
+              ? t("Tu llama-server no tiene --mcp-servers-config todavía: actualizá llama.cpp para que Llama Chat use brain, Lumina, OpenBlocks, OpenCue y Spaces.")
               : mcp && mcp.servers.length
                 ? t("Al iniciar llama.cpp desde WorkStudio, Llama Chat recibe estos servidores MCP: {list}.", { list: mcp.servers.join(", ") })
-                : t("Al iniciar llama.cpp desde WorkStudio, Llama Chat recibe los servidores MCP de las apps instaladas (brain, Lumina, OpenBlocks, OpenCue).")}
+                : t("Al iniciar llama.cpp desde WorkStudio, Llama Chat recibe los servidores MCP de las apps instaladas (brain, Lumina, OpenBlocks, OpenCue, Spaces).")}
           </small>
         </div>
         <Switch

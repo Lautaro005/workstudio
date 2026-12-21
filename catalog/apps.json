@@ -243,6 +243,68 @@
       "description_en": "A notes app that writes like Notion and saves like Obsidian: a block editor on a Markdown vault, databases, file previews, a graph, history and a chat with agents that read and edit your pages. It is your chat's second brain in WorkStudio."
     },
     {
+      "id": "spaces",
+      "name": "Spaces",
+      "tagline": "Mini apps que hace tu IA, en tu compu",
+      "description": "Como Hugging Face Spaces, pero local: una IA crea, prueba y usa mini apps (estáticas, Gradio, Streamlit, Node, Docker o herramientas sin interfaz) por MCP, y vos las abrís como cualquier app. Cada space corre aislado en su carpeta y usa los modelos de WorkStudio.",
+      "color": "olive",
+      "icon": "spaces",
+      "repo": "Lautaro005/Spaces",
+      "site": "https://lautaro005.github.io/Spaces/",
+      "kind": "web",
+      "url": "http://127.0.0.1:47990/",
+      "health": {
+        "url": "http://127.0.0.1:47990/api/status",
+        "contains": "spaces"
+      },
+      "home": "~/.spaces",
+      "cli": "spaces",
+      "mac_app": "Spaces.app",
+      "process": "spaces",
+      "version": {
+        "json_url": "http://127.0.0.1:47990/api/status",
+        "field": "version",
+        "cmd": "spaces --version"
+      },
+      "start": {
+        "unix": "spaces serve",
+        "windows": "spaces serve"
+      },
+      "stop": {
+        "url": "http://127.0.0.1:47990/api/quit",
+        "header": "X-Spaces",
+        "value": "1"
+      },
+      "install": {
+        "unix": "curl -fsSL https://raw.githubusercontent.com/Lautaro005/Spaces/main/install.sh | sh",
+        "windows": "irm https://raw.githubusercontent.com/Lautaro005/Spaces/main/install.ps1 | iex"
+      },
+      "update": {
+        "unix": "spaces update",
+        "windows": "spaces update"
+      },
+      "mcp": {
+        "name": "spaces",
+        "command": "{cli}",
+        "args": [
+          "mcp"
+        ],
+        "description": "Crear, editar, ejecutar, probar y borrar mini apps (spaces) y usar los modelos de WorkStudio dentro de ellas",
+        "description_en": "Create, edit, run, test and delete mini apps (spaces) and use WorkStudio's models inside them"
+      },
+      "features": [
+        "MCP",
+        "Mini apps",
+        "Gradio",
+        "Streamlit",
+        "Node",
+        "Docker"
+      ],
+      "tagline_en": "Mini apps your AI builds, on your computer",
+      "description_en": "Like Hugging Face Spaces, but local: an AI creates, tests and uses mini apps (static, Gradio, Streamlit, Node, Docker or tools without a UI) over MCP, and you open them like any app. Each space runs isolated in its folder and uses WorkStudio's models.",
+      "port_file": "~/.spaces/port"
+    },
+    {
       "id": "llamacpp",
       "name": "llama.cpp",
       "tagline": "Modelos locales con su propia interfaz",

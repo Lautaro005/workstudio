@@ -4,7 +4,7 @@
 // the right next to Send.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { ArrowUp, AtSign, Bot, Brain, Check, ChevronDown, ChevronRight, Folder, FolderPlus, Globe, Lock, Notebook, Paperclip, Pencil, Plus, Square, Zap, Settings as Gear, Mic, Waveform } from "../icons";
+import { ArrowUp, AtSign, Bot, Brain, Check, ChevronDown, ChevronRight, Folder, FolderPlus, Globe, Lock, Notebook, Shapes, Paperclip, Pencil, Plus, Square, Zap, Settings as Gear, Mic, Waveform } from "../icons";
 import { call, inTauri, type Attachment, type ChatModel, type OpenCueAgent, type Skill, type Usage } from "../../lib/api";
 import { useLang, useT } from "../../lib/i18n";
 import { speechErrorHint, speechLang, useSpeech } from "../../lib/speech";
@@ -21,6 +21,7 @@ export const PILLS: Pill[] = [
   { id: "brain", label: "brain", icon: Brain, tone: "clay", app: "brain", hint: "Tu memoria y tus notas" },
   { id: "lumina", label: "Lumina", icon: Waveform, tone: "mustard", app: "lumina", hint: "Tus reuniones y archivos" },
   { id: "openblocks", label: "OpenBlocks", icon: Notebook, tone: "ink", app: "openblocks", hint: "Tus páginas de notas" },
+  { id: "spaces", label: "Spaces", icon: Shapes, tone: "olive", app: "spaces", hint: "Crear, probar y usar mini apps" },
   { id: "web", label: "Web", icon: Globe, tone: "olive", hint: "Buscar y leer en internet" },
 ];
 

@@ -2,12 +2,13 @@
 // the middle, artifacts in a panel on the right. It talks to Claude Code, Codex, Gemini, a local
 // Ollama model or an OpenCue agent (@name), with brain, Lumina and web search as pills, files and a
 // working folder attached, skills and projects. The system prompt is built on the Rust side.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Chats, Folder, Folders, MessageSquarePlus, MoreHorizontal, Search, Trash2, Pencil, X, Lock, Shapes } from "../components/icons";
-import { call, inTauri, type Attachment, type Chat as ChatT, type ChatModel, type ChatSummary, type McpServer, type OpenCueAgent, type Project, type Skill } from "../lib/api";
+import { call, inTauri, type Attachment, type ChatParams, type Chat as ChatT, type ChatModel, type ChatSummary, type McpServer, type OpenCueAgent, type Project, type Skill } from "../lib/api";
 import { useStore } from "../lib/store";
 import { locale, useLang, useT } from "../lib/i18n";
-import { Logo, timeAgo, usePopover } from "../components/ui";
+import { Logo, timeAgo, useOverlay } from "../components/ui";
+import { ModelSettings } from "../components/chat/ModelSettings";
 import { allModels, visibleModels } from "../lib/chatModels";
 import { collectArtifacts, parseParts, type Artifact } from "../lib/artifacts";
 import { Composer, emptyDraft, PILLS, type Draft, type Pill } from "../components/chat/Composer";
@@ -42,6 +43,11 @@ export function Chat() {
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  // Thinking, sampling and tools for local models: the open chat's, or the next new chat's.
+  const [draftParams, setDraftParams] = useState<ChatParams>(() => (useStore.getState().settings?.chat_params as ChatParams) ?? {});
+  // The menu of a chat in the list (right click or ⋯), at a point on the screen.
+  const [menuFor, setMenuFor] = useState<{ id: string; x: number; y: number } | null>(null);
+  const paramsTimer = useRef<number | undefined>(undefined);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
@@ -149,6 +155,7 @@ export function Chat() {
     const p = projects.find((x) => x.id === projectId);
     setDraftProject(projectId);
     setDraft({ ...emptyDraft(), folder: p?.folder ?? "", mode: p?.mode || "read" });
+    setDraftParams((useStore.getState().settings?.chat_params as ChatParams) ?? {});
     if (p) {
       const patch: Record<string, unknown> = {};
       if (p.model) patch.chat_model = p.model;
@@ -200,7 +207,7 @@ export function Chat() {
     setView({ kind: "chat" });
     try {
       const id = await call<string>("chat_send", {
-        opts: { chat: current, text, model, tools: agent ? [] : activeTools, files, skills: draft.skills, project: projectId, folder: draft.folder, mode: draft.mode, agent, truncate: o ? o.truncate : null, client: client() },
+        opts: { chat: current, text, model, tools: agent ? [] : activeTools, files, skills: draft.skills, project: projectId, folder: draft.folder, mode: draft.mode, agent, truncate: o ? o.truncate : null, client: client(), params: current ? (chat?.params ?? null) : draftParams },
       });
       chatStarted(id);
       setCurrent(id);
@@ -293,11 +300,25 @@ export function Chat() {
 
   const q = query.trim().toLowerCase();
   const recents = list.filter((c) => !q || c.title.toLowerCase().includes(q));
-  const moveTo = async (projectId: string) => {
-    if (!current) return;
+  const params: ChatParams = current ? (chat?.params ?? {}) : draftParams;
+  const localModel = !draft.agent && /^(ollama|llamacpp):/.test(model);
+  const changeParams = (p: ChatParams) => {
+    if (!current || !chat) {
+      setDraftParams(p);
+      return;
+    }
+    setChat({ ...chat, params: p });
+    // Sliders send many changes: save the last one.
+    window.clearTimeout(paramsTimer.current);
+    const id = current;
+    paramsTimer.current = window.setTimeout(() => {
+      call("chat_update", { id, params: p }).catch((e) => toast(String(e), "error"));
+    }, 350);
+  };
+  const moveChat = async (id: string, projectId: string) => {
     try {
-      const c = await call<ChatT>("chat_update", { id: current, project: projectId });
-      setChat(c);
+      const c = await call<ChatT>("chat_update", { id, project: projectId });
+      if (id === current) setChat(c);
       reloadList();
     } catch (e) {
       toast(String(e), "error");
@@ -358,7 +379,14 @@ export function Chat() {
           <div className="chat-group">{q ? t("Resultados") : t("Recientes")}</div>
           {recents.length === 0 && <div className="tiny muted" style={{ padding: "6px 8px" }}>{q ? t("Nada coincide.") : t("Tus conversaciones quedan acá, guardadas en tu compu.")}</div>}
           {recents.map((c) => (
-            <div key={c.id} className={`chat-item ${c.id === current && view.kind === "chat" ? "on" : ""}`}>
+            <div
+              key={c.id}
+              className={`chat-item ${c.id === current && view.kind === "chat" ? "on" : ""} ${menuFor?.id === c.id ? "menu-open" : ""}`}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setMenuFor({ id: c.id, x: e.clientX, y: e.clientY });
+              }}
+            >
               {renaming === c.id ? (
                 <input className="rename" defaultValue={c.title} autoFocus onBlur={(e) => rename(c.id, e.target.value)} onKeyDown={(e) => (e.key === "Enter" ? rename(c.id, (e.target as HTMLInputElement).value) : e.key === "Escape" && setRenaming(null))} />
               ) : (
@@ -370,8 +398,17 @@ export function Chat() {
                   </span>
                 </button>
               )}
-              <button className="icon-btn sm" title={t("Borrar")} aria-label={t("Borrar")} onClick={() => deleteChat(c.id)}>
-                <Trash2 />
+              <button
+                className={`icon-btn sm ${menuFor?.id === c.id ? "on" : ""}`}
+                title={t("Más opciones")}
+                aria-label={t("Más opciones")}
+                aria-haspopup="menu"
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setMenuFor(menuFor?.id === c.id ? null : { id: c.id, x: r.left, y: r.bottom + 4 });
+                }}
+              >
+                <MoreHorizontal />
               </button>
             </div>
           ))}
@@ -415,23 +452,32 @@ export function Chat() {
         </section>
       ) : (
         <section className="chat-main">
-          {(current || chatProject) && (
+          {
             <ChatHeader
               title={chat?.title ?? ""}
               project={chatProject}
               folder={chat?.folder ?? ""}
               mode={chat?.mode ?? "read"}
-              projects={projects}
               canEdit={!!current}
               onProject={() => chatProject && newChat(chatProject.id)}
               onRename={(title) => current && rename(current, title)}
-              onMove={moveTo}
-              onDelete={() => current && deleteChat(current)}
               artifacts={arts.size}
               artifactsOn={panel?.id === ""}
               onArtifacts={() => setPanel((p) => (p?.id === "" ? null : { id: "", index: 0, follow: false }))}
+              settings={
+                <ModelSettings
+                  params={params}
+                  onChange={changeParams}
+                  local={localModel}
+                  canTools={canTools}
+                  onMakeDefault={() => {
+                    saveSettings({ chat_params: params });
+                    toast(t("Los chats nuevos van a usar estos ajustes"));
+                  }}
+                />
+              }
             />
-          )}
+          }
           <div className="chat-scroll" ref={scroller} onScroll={onScroll}>
             <div className="chat-thread">
               {empty && (
@@ -530,6 +576,19 @@ export function Chat() {
           }
         }}
       />
+      {menuFor && (
+        <ChatMenu
+          x={menuFor.x}
+          y={menuFor.y}
+          project={list.find((c) => c.id === menuFor.id)?.project ?? ""}
+          projects={projects}
+          onClose={() => setMenuFor(null)}
+          onOpen={() => openChat(menuFor.id)}
+          onRename={() => setRenaming(menuFor.id)}
+          onMove={(p) => moveChat(menuFor.id, p)}
+          onDelete={() => deleteChat(menuFor.id)}
+        />
+      )}
       <SkillsModal open={skillsOpen} onClose={() => setSkillsOpen(false)} skills={skills} onChanged={() => reloadSkills(draft.folder)} />
     </div>
   );
@@ -540,16 +599,15 @@ function ChatHeader({
   project,
   folder,
   mode,
-  projects,
   canEdit,
   onProject,
   onRename,
-  onMove,
-  onDelete,
   artifacts,
   artifactsOn,
   onArtifacts,
+  settings,
 }: {
+  settings: React.ReactNode;
   artifacts: number;
   artifactsOn: boolean;
   onArtifacts: () => void;
@@ -557,15 +615,11 @@ function ChatHeader({
   project?: Project;
   folder: string;
   mode: string;
-  projects: Project[];
   canEdit: boolean;
   onProject: () => void;
   onRename: (t: string) => void;
-  onMove: (id: string) => void;
-  onDelete: () => void;
 }) {
   const t = useT();
-  const menu = usePopover();
   const [editing, setEditing] = useState(false);
   return (
     <div className="chat-head">
@@ -595,36 +649,97 @@ function ChatHeader({
           <Shapes /> <span className="art-toggle-txt">{t("Artefactos")}</span> <span className="count">{artifacts}</span>
         </button>
       )}
-      {canEdit && (
-        <div ref={menu.ref} style={{ position: "relative" }}>
-          <button className="icon-btn sm" onClick={() => menu.setOpen(!menu.open)} aria-label={t("Más")}>
-            <MoreHorizontal />
+      {settings}
+    </div>
+  );
+}
+
+/** The options of a chat in the list: on right click (at the pointer) or from its ⋯ button. */
+function ChatMenu({
+  x,
+  y,
+  project,
+  projects,
+  onClose,
+  onOpen,
+  onRename,
+  onMove,
+  onDelete,
+}: {
+  x: number;
+  y: number;
+  project: string;
+  projects: Project[];
+  onClose: () => void;
+  onOpen: () => void;
+  onRename: () => void;
+  onMove: (id: string) => void;
+  onDelete: () => void;
+}) {
+  const t = useT();
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: x, top: y });
+  useOverlay(true);
+  // Keep the menu inside the window.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    setPos({ left: Math.max(8, Math.min(x, window.innerWidth - r.width - 8)), top: Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) });
+  }, [x, y]);
+  useEffect(() => {
+    const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && onClose();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const away = () => onClose();
+    setTimeout(() => window.addEventListener("mousedown", down), 0);
+    window.addEventListener("keydown", key);
+    window.addEventListener("resize", away);
+    window.addEventListener("blur", away);
+    ref.current?.querySelector<HTMLButtonElement>(".menu-item")?.focus();
+    return () => {
+      window.removeEventListener("mousedown", down);
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("resize", away);
+      window.removeEventListener("blur", away);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const act = (f: () => void) => () => {
+    onClose();
+    f();
+  };
+  const keys = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = [...(ref.current?.querySelectorAll<HTMLButtonElement>(".menu-item") ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+  };
+  return (
+    <div ref={ref} className="popover menu chat-menu" role="menu" style={{ position: "fixed", left: pos.left, top: pos.top }} onKeyDown={keys} onContextMenu={(e) => e.preventDefault()}>
+      <button className="menu-item" role="menuitem" onClick={act(onOpen)}>
+        <Chats /> {t("Abrir")}
+      </button>
+      <button className="menu-item" role="menuitem" onClick={act(onRename)}>
+        <Pencil /> {t("Renombrar")}
+      </button>
+      <div className="menu-label">{t("Mover a proyecto")}</div>
+      <div className="chat-menu-projects">
+        {projects.map((p) => (
+          <button key={p.id} role="menuitem" className={`menu-item ${project === p.id ? "sel" : ""}`} onClick={act(() => onMove(p.id))}>
+            <Folder /> <span className="ellipsis">{p.name}</span>
           </button>
-          {menu.open && (
-            <div className="popover menu" style={{ right: 0, top: 32, minWidth: 220 }}>
-              <button className="menu-item" onClick={() => (menu.setOpen(false), setEditing(true))}>
-                <Pencil /> {t("Renombrar")}
-              </button>
-              <div className="menu-label">{t("Mover a proyecto")}</div>
-              {projects.map((p) => (
-                <button key={p.id} className={`menu-item ${project?.id === p.id ? "sel" : ""}`} onClick={() => (menu.setOpen(false), onMove(p.id))}>
-                  <Folder /> {p.name}
-                </button>
-              ))}
-              {project && (
-                <button className="menu-item" onClick={() => (menu.setOpen(false), onMove(""))}>
-                  <X /> {t("Sacar del proyecto")}
-                </button>
-              )}
-              {projects.length === 0 && <div className="menu-label">{t("Todavía no tenés proyectos")}</div>}
-              <div className="menu-sep" />
-              <button className="menu-item danger" onClick={() => (menu.setOpen(false), onDelete())}>
-                <Trash2 /> {t("Borrar chat")}
-              </button>
-            </div>
-          )}
-        </div>
+        ))}
+      </div>
+      {project && (
+        <button className="menu-item" role="menuitem" onClick={act(() => onMove(""))}>
+          <X /> {t("Sacar del proyecto")}
+        </button>
       )}
+      {projects.length === 0 && <div className="menu-label">{t("Todavía no tenés proyectos")}</div>}
+      <div className="menu-sep" />
+      <button className="menu-item danger" role="menuitem" onClick={act(onDelete)}>
+        <Trash2 /> {t("Borrar chat")}
+      </button>
     </div>
   );
 }

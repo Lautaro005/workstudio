@@ -84,6 +84,103 @@ pub struct Chat {
     /// From how many tokens the conversation gets summarized (autocompact); 0 = never (the
     /// models behind Claude Code, Codex and Gemini).
     pub ctx_auto: usize,
+    /// Settings for local models (Ollama and llama.cpp) in this chat: thinking, sampling, tools.
+    pub params: Params,
+}
+
+/// How a local model (Ollama or llama.cpp) answers in a chat. Empty fields leave the model's
+/// own defaults (what its Modelfile or llama-server's flags say).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct Params {
+    /// "" = the model decides, "on", "off", or an effort for the models that take one
+    /// ("low" | "medium" | "high", like gpt-oss).
+    pub think: String,
+    pub temperature: Option<f64>,
+    pub top_p: Option<f64>,
+    pub top_k: Option<u32>,
+    pub min_p: Option<f64>,
+    pub repeat_penalty: Option<f64>,
+    /// Most tokens per answer.
+    pub max_tokens: Option<u32>,
+    pub seed: Option<i64>,
+    /// true = the model gets no tools in this chat (neither the apps' nor the file tools).
+    pub no_tools: bool,
+}
+
+impl Params {
+    /// Out-of-range values are clamped instead of failing the request.
+    pub fn clean(mut self) -> Params {
+        let fin =
+            |v: Option<f64>, lo: f64, hi: f64| v.filter(|x| x.is_finite()).map(|x| x.clamp(lo, hi));
+        self.temperature = fin(self.temperature, 0.0, 2.0);
+        self.top_p = fin(self.top_p, 0.0, 1.0);
+        self.min_p = fin(self.min_p, 0.0, 1.0);
+        self.repeat_penalty = fin(self.repeat_penalty, 0.0, 2.0);
+        self.top_k = self.top_k.map(|k| k.min(1000));
+        self.max_tokens = self.max_tokens.filter(|n| *n > 0).map(|n| n.min(1_000_000));
+        if !matches!(
+            self.think.as_str(),
+            "" | "on" | "off" | "low" | "medium" | "high"
+        ) {
+            self.think.clear();
+        }
+        self
+    }
+
+    /// Ollama's `options` (with the context window) and `think`.
+    fn ollama(&self, body: &mut Value, num_ctx: usize) {
+        let mut o = serde_json::Map::new();
+        if num_ctx > 0 {
+            o.insert("num_ctx".into(), json!(num_ctx));
+        }
+        let mut put = |k: &str, v: Option<Value>| {
+            if let Some(v) = v {
+                o.insert(k.into(), v);
+            }
+        };
+        put("temperature", self.temperature.map(|v| json!(v)));
+        put("top_p", self.top_p.map(|v| json!(v)));
+        put("top_k", self.top_k.map(|v| json!(v)));
+        put("min_p", self.min_p.map(|v| json!(v)));
+        put("repeat_penalty", self.repeat_penalty.map(|v| json!(v)));
+        put("num_predict", self.max_tokens.map(|v| json!(v)));
+        put("seed", self.seed.map(|v| json!(v)));
+        if !o.is_empty() {
+            body["options"] = Value::Object(o);
+        }
+        match self.think.as_str() {
+            "on" => body["think"] = json!(true),
+            "off" => body["think"] = json!(false),
+            "low" | "medium" | "high" => body["think"] = json!(self.think),
+            _ => {}
+        }
+    }
+
+    /// llama-server's `/v1/chat/completions` fields. Thinking goes to the chat template
+    /// (`enable_thinking` for Qwen-style templates, `reasoning_effort` for gpt-oss).
+    fn openai(&self, body: &mut Value) {
+        let mut put = |k: &str, v: Option<Value>| {
+            if let Some(v) = v {
+                body[k] = v;
+            }
+        };
+        put("temperature", self.temperature.map(|v| json!(v)));
+        put("top_p", self.top_p.map(|v| json!(v)));
+        put("top_k", self.top_k.map(|v| json!(v)));
+        put("min_p", self.min_p.map(|v| json!(v)));
+        put("repeat_penalty", self.repeat_penalty.map(|v| json!(v)));
+        put("max_tokens", self.max_tokens.map(|v| json!(v)));
+        put("seed", self.seed.map(|v| json!(v)));
+        match self.think.as_str() {
+            "on" => body["chat_template_kwargs"] = json!({"enable_thinking": true}),
+            "off" => body["chat_template_kwargs"] = json!({"enable_thinking": false}),
+            "low" | "medium" | "high" => {
+                body["chat_template_kwargs"] = json!({"reasoning_effort": self.think})
+            }
+            _ => {}
+        }
+    }
 }
 
 #[derive(Serialize, Clone)]
@@ -169,8 +266,13 @@ pub fn delete(id: &str) {
     let _ = std::fs::remove_dir_all(files_dir(id));
 }
 
-/// Renames a chat or moves it into (or out of) a project.
-pub fn update(id: &str, title: Option<String>, project: Option<String>) -> anyhow::Result<Chat> {
+/// Renames a chat, moves it into (or out of) a project or changes its local model settings.
+pub fn update(
+    id: &str,
+    title: Option<String>,
+    project: Option<String>,
+    params: Option<Params>,
+) -> anyhow::Result<Chat> {
     let mut c = load(id).ok_or_else(|| anyhow::anyhow!("No encontré el chat"))?;
     if let Some(t) = title {
         let t = t.trim();
@@ -180,6 +282,9 @@ pub fn update(id: &str, title: Option<String>, project: Option<String>) -> anyho
     }
     if let Some(p) = project {
         c.project = p;
+    }
+    if let Some(p) = params {
+        c.params = p.clean();
     }
     save(&c);
     Ok(c)
@@ -816,6 +921,8 @@ struct Job {
     num_ctx: usize,
     /// Tokens the tool definitions may take (local models; 0 = no limit).
     tool_budget: usize,
+    /// Thinking and sampling for local models.
+    params: Params,
 }
 
 /// The whole conversation as one prompt, for the runners that take a single message.
@@ -1441,9 +1548,7 @@ fn run_ollama(run: &mut Run, job: &Job) -> anyhow::Result<()> {
     let agent = crate::net::streaming_agent(Duration::from_secs(5), Duration::from_secs(600));
     for _round in 0..12 {
         let mut body = json!({"model": job.model, "messages": messages, "stream": true});
-        if job.num_ctx > 0 {
-            body["options"] = json!({ "num_ctx": job.num_ctx });
-        }
+        job.params.ollama(&mut body, job.num_ctx);
         if !tool_defs.is_empty() {
             body["tools"] = json!(tool_defs);
         }
@@ -1631,6 +1736,7 @@ fn run_openai(run: &mut Run, job: &Job) -> anyhow::Result<()> {
     let agent = crate::net::streaming_agent(Duration::from_secs(5), Duration::from_secs(900));
     for _round in 0..12 {
         let mut body = json!({"model": job.model, "messages": messages, "stream": true});
+        job.params.openai(&mut body);
         if !tool_defs.is_empty() {
             body["tools"] = json!(tool_defs);
         }
@@ -1809,6 +1915,8 @@ pub struct SendOpts {
     /// Keep only this many messages before adding the new one (edit or regenerate).
     pub truncate: Option<usize>,
     pub client: crate::prompt::Client,
+    /// Local model settings for this chat (None = keep the chat's).
+    pub params: Option<Params>,
 }
 
 /// What a local model gets: the system prompt, the part of the conversation that fits, the
@@ -2143,6 +2251,9 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
         o.mode.clone()
     };
     c.skills = o.skills.clone();
+    if let Some(p) = o.params.clone() {
+        c.params = p.clean();
+    }
     let prior = c.clone();
     let files = store_files(&c.id, &o.files);
     // Skills on: the project's plus the chat's.
@@ -2206,7 +2317,9 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
         let res = if !agent.is_empty() {
             run_opencue(&mut run, &agent, &prompt)
         } else {
-            let can = runner_tools(kind);
+            let local_kind = matches!(kind, "ollama" | "llamacpp");
+            // The chat's settings can turn tools off for a local model.
+            let can = runner_tools(kind) && !(local_kind && c.params.no_tools);
             // Folders the model may read.
             let mut roots: Vec<String> = Vec::new();
             if !c.folder.is_empty() {
@@ -2351,6 +2464,7 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
                 history,
                 num_ctx,
                 tool_budget,
+                params: c.params.clone(),
             };
             if let Some(e) = fit_error.take() {
                 Err(e)
@@ -2555,5 +2669,53 @@ mod model_tests {
         assert!(claude_tools(true, true).contains(&"Edit"));
         assert_eq!(input_detail(&json!({"file_path": "src/a.rs"})), "src/a.rs");
         assert_eq!(input_detail(&json!({"query": "tauri"})), "tauri");
+    }
+
+    #[test]
+    fn local_params_reach_ollama_and_llamacpp() {
+        let p = Params {
+            think: "off".into(),
+            temperature: Some(5.0),
+            top_k: Some(40),
+            max_tokens: Some(0),
+            seed: Some(7),
+            ..Default::default()
+        }
+        .clean();
+        assert_eq!(p.temperature, Some(2.0));
+        assert_eq!(p.max_tokens, None);
+        let mut b = json!({});
+        p.ollama(&mut b, 8192);
+        assert_eq!(b["options"]["num_ctx"], 8192);
+        assert_eq!(b["options"]["temperature"], 2.0);
+        assert_eq!(b["options"]["top_k"], 40);
+        assert_eq!(b["options"]["seed"], 7);
+        assert!(b["options"].get("num_predict").is_none());
+        assert_eq!(b["think"], false);
+        let mut o = json!({});
+        p.openai(&mut o);
+        assert_eq!(o["temperature"], 2.0);
+        assert_eq!(o["chat_template_kwargs"]["enable_thinking"], false);
+        // Nothing set: the request stays as it was.
+        let mut e = json!({});
+        Params::default().ollama(&mut e, 0);
+        Params::default().openai(&mut e);
+        assert_eq!(e, json!({}));
+        let g = Params {
+            think: "high".into(),
+            ..Default::default()
+        };
+        let mut b = json!({});
+        g.ollama(&mut b, 0);
+        assert_eq!(b["think"], "high");
+        assert_eq!(
+            Params {
+                think: "weird".into(),
+                ..Default::default()
+            }
+            .clean()
+            .think,
+            ""
+        );
     }
 }

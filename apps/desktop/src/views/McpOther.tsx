@@ -428,7 +428,7 @@ export function UseWithOtherAI({ servers, onChanged, onClients }: { servers: Mcp
           <Glyph icon="sparkles" color="olive" />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="server-name">{t("Apps de la familia WorkStudio")}</div>
-            <div className="small muted">{t("brain, Lumina, OpenBlocks y OpenCue. Apagado, la otra IA solo recibe los servidores que agregaste vos.")}</div>
+            <div className="small muted">{t("brain, Lumina, OpenBlocks, OpenCue y Spaces. Apagado, la otra IA solo recibe los servidores que agregaste vos.")}</div>
           </div>
           <Switch on={family} onChange={setFamily} label={t("Apps de la familia WorkStudio")} />
         </div>

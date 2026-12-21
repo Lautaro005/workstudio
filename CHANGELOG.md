@@ -15,7 +15,7 @@
 - **Spaces joins the family.** The new app [Spaces](https://github.com/Lautaro005/Spaces) (mini apps an AI builds,
   tests and uses, like Hugging Face Spaces but local) is in Apps and in the sidebar with its status and version, opens
   inside WorkStudio, stops with `POST /api/quit`, gets updates and notices like the others, and its MCP server
-  (`spaces mcp`) joins the hub as `spaces__*` (on or off in Settings → Apps). The chat has a **Spaces** tool switch in
+  (`spaces mcp`) joins the shared `workstudio mcp` server with the rest of the family, as `spaces__*`, also over URL access and in Llama Chat (on or off in Settings → Apps). The chat has a **Spaces** tool switch in
   **+**, and `install.sh --all` / `WORKSTUDIO_WITH` install it too. If Spaces had to use another port, WorkStudio
   reads it from `~/.spaces/port` (catalog field `port_file`, available for any app).
 - **Sidebar**: the line "Local · N running" under your name is gone; your name sits centered next to your avatar.

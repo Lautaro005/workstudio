@@ -524,11 +524,11 @@ export const EN: Record<string, string> = {
   "Este servidor se inició con un modelo fijo. Para cargar, descargar y borrar modelos desde acá, iniciá llama-server sin -m (modo router).": "This server was started with a fixed model. To load, download and delete models from here, start llama-server without -m (router mode).",
   // llama.cpp + the family's MCP servers (0.1.6)
   "Herramientas de la familia WorkStudio": "WorkStudio family tools",
-  "Tu llama-server no tiene --mcp-servers-config todavía: actualizá llama.cpp para que Llama Chat use brain, Lumina, OpenBlocks y OpenCue.":
-    "Your llama-server doesn't have --mcp-servers-config yet: update llama.cpp so Llama Chat can use brain, Lumina, OpenBlocks and OpenCue.",
+  "Tu llama-server no tiene --mcp-servers-config todavía: actualizá llama.cpp para que Llama Chat use brain, Lumina, OpenBlocks, OpenCue y Spaces.":
+    "Your llama-server doesn't have --mcp-servers-config yet: update llama.cpp so Llama Chat can use brain, Lumina, OpenBlocks, OpenCue and Spaces.",
   "Al iniciar llama.cpp desde WorkStudio, Llama Chat recibe estos servidores MCP: {list}.": "When WorkStudio starts llama.cpp, Llama Chat gets these MCP servers: {list}.",
-  "Al iniciar llama.cpp desde WorkStudio, Llama Chat recibe los servidores MCP de las apps instaladas (brain, Lumina, OpenBlocks, OpenCue).":
-    "When WorkStudio starts llama.cpp, Llama Chat gets the MCP servers of your installed apps (brain, Lumina, OpenBlocks, OpenCue).",
+  "Al iniciar llama.cpp desde WorkStudio, Llama Chat recibe los servidores MCP de las apps instaladas (brain, Lumina, OpenBlocks, OpenCue, Spaces).":
+    "When WorkStudio starts llama.cpp, Llama Chat gets the MCP servers of your installed apps (brain, Lumina, OpenBlocks, OpenCue, Spaces).",
   "Si iniciás llama-server por tu cuenta, sumale esta opción (o reinicialo desde acá):": "If you start llama-server yourself, add this option (or restart it from here):",
   "llama.cpp reiniciado con las herramientas de la familia": "llama.cpp restarted with the family's tools",
   "Reiniciar llama.cpp con las herramientas": "Restart llama.cpp with the tools",
@@ -607,7 +607,7 @@ export const EN: Record<string, string> = {
   "Usar este servicio": "Use this service",
   "Vale para las IAs que conectes, la URL y las terminales de WorkStudio. El chat de WorkStudio elige sus herramientas con sus propios botones.": "Applies to the AIs you connect, the URL and WorkStudio's terminals. WorkStudio's chat picks its tools with its own buttons.",
   "WorkStudio publica en el puerto {p} de Funnel (brain usa el 443), así podés tener los dos a la vez; si ese puerto ya lo usa otra app, pasa solo al siguiente libre (8443, 10000 o 443). El Funnel vive mientras WorkStudio está abierto. En Linux puede hacer falta, una vez: sudo tailscale set --operator=$USER": "WorkStudio publishes on Funnel port {p} (brain uses 443), so you can have both at once; if another app already uses that port, it moves to the next free one (8443, 10000 or 443) on its own. The Funnel lives while WorkStudio is open. On Linux you may need, once: sudo tailscale set --operator=$USER",
-  "brain, Lumina, OpenBlocks y OpenCue. Apagado, la otra IA solo recibe los servidores que agregaste vos.": "brain, Lumina, OpenBlocks and OpenCue. Off, the other AI only gets the servers you added.",
+  "brain, Lumina, OpenBlocks, OpenCue y Spaces. Apagado, la otra IA solo recibe los servidores que agregaste vos.": "brain, Lumina, OpenBlocks, OpenCue and Spaces. Off, the other AI only gets the servers you added.",
   "¿Seguro? La URL anterior deja de andar": "Sure? The old URL stops working",
   // 0.1.8: composer, autocompact, artifacts, projects
   "Contexto: {u} de {w} tokens ({p}%)": "Context: {u} of {w} tokens ({p}%)",

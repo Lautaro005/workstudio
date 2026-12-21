@@ -333,6 +333,16 @@ mod tests {
         assert!(apps()
             .iter()
             .any(|a| a.id == "spaces" && a.port_file == "~/.spaces/port"));
+        // Spaces joins the shared hub (`workstudio mcp`, also over URL) like the other apps:
+        // its MCP server is `spaces mcp`, on by default.
+        let sp = apps().into_iter().find(|a| a.id == "spaces").unwrap();
+        let m = sp.mcp.unwrap();
+        assert_eq!(
+            (m.name.as_str(), m.command.as_str(), m.args.clone()),
+            ("spaces", "{cli}", vec!["mcp".to_string()])
+        );
+        let st = crate::settings::Settings::default();
+        assert!(st.app_in_mcp("spaces") && st.mcp_family);
         let _ = std::fs::remove_dir_all(&t);
     }
 }

@@ -390,8 +390,8 @@ function withDoneMark(command: string) {
   return `${command}; printf '\\033]777;ws-done;%s\\007' "$?"`;
 }
 
-/** brain, Lumina, OpenCue and OpenBlocks show their own logos. */
-const BRAND_APPS = ["brain", "lumina", "opencue", "openblocks", "llamacpp"];
+/** brain, Lumina, OpenCue, OpenBlocks and Spaces show their own logos. */
+const BRAND_APPS = ["brain", "lumina", "opencue", "openblocks", "spaces", "llamacpp"];
 const withBrands = (apps: AppDef[]) => apps.map((a) => (BRAND_APPS.includes(a.id) ? { ...a, icon: a.id } : a));
 
 export const appName = (apps: AppDef[], id: string) => apps.find((a) => a.id === id)?.name ?? (id || "WorkStudio");

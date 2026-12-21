@@ -528,8 +528,13 @@ fn chat_send(app: AppHandle, opts: chat::SendOpts) -> R<String> {
 }
 
 #[tauri::command]
-fn chat_update(id: String, title: Option<String>, project: Option<String>) -> R<chat::Chat> {
-    chat::update(&id, title, project).map_err(e)
+fn chat_update(
+    id: String,
+    title: Option<String>,
+    project: Option<String>,
+    params: Option<chat::Params>,
+) -> R<chat::Chat> {
+    chat::update(&id, title, project, params).map_err(e)
 }
 
 #[tauri::command]
@@ -584,7 +589,7 @@ fn project_delete(id: String, chats: bool) {
                 chat::stop(&c.id);
                 chat::delete(&c.id);
             } else {
-                let _ = chat::update(&c.id, None, Some(String::new()));
+                let _ = chat::update(&c.id, None, Some(String::new()), None);
             }
         }
     }

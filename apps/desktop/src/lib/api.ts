@@ -199,7 +199,24 @@ export type Chat = {
   ctx_used?: number;
   ctx_window?: number;
   ctx_auto?: number;
+  /** How a local model answers in this chat (see ChatParams). */
+  params?: ChatParams;
 };
+/** Settings for local models (Ollama, llama.cpp) in a chat. Empty = the model's own default. */
+export type ChatParams = {
+  /** "" auto, "on", "off", or "low" | "medium" | "high". */
+  think?: string;
+  temperature?: number | null;
+  top_p?: number | null;
+  top_k?: number | null;
+  min_p?: number | null;
+  repeat_penalty?: number | null;
+  max_tokens?: number | null;
+  seed?: number | null;
+  /** true = no tools in this chat. */
+  no_tools?: boolean;
+};
+export const isDefaultParams = (p?: ChatParams | null) => !p || Object.entries(p).every(([k, v]) => v == null || v === "" || (k === "no_tools" && v === false));
 /** How full a model's context is, in tokens. `auto`: from how many tokens the conversation gets
  * summarized (local models); 0 = never (Claude Code, Codex and Gemini keep their own context). */
 export type Usage = { used: number; window: number; auto?: number };

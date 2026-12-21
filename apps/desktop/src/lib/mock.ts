@@ -28,7 +28,7 @@ let settings = {
   chat_tools: ["brain"],
 };
 
-type MockChat = { id: string; title: string; created: number; updated: number; model: string; tools: string[]; messages: any[]; project?: string; folder?: string; mode?: string; skills?: string[] };
+type MockChat = { id: string; title: string; created: number; updated: number; model: string; tools: string[]; messages: any[]; project?: string; folder?: string; mode?: string; skills?: string[]; params?: Record<string, unknown> };
 const chats: MockChat[] = [
   {
     id: "c1",
@@ -56,6 +56,7 @@ let statuses = [
   { id: "opencue", installed: true, running: false, version: "0.5.2", location: "~/Applications/OpenCue.app" },
   { id: "lumina", installed: true, running: true, version: "0.1.6", location: "~/.lumina" },
   { id: "openblocks", installed: true, running: true, version: "0.1.0", location: "~/.openblocks" },
+  { id: "spaces", installed: true, running: false, version: "0.1.0", location: "~/.spaces" },
 ];
 
 let remote = {
@@ -75,6 +76,7 @@ const servers = [
   { name: "opencue", command: "/Users/you/.local/bin/opencue", args: ["mcp-serve", "--agent", ""], env: {}, url: "", headers: {}, enabled: true, source: "app:opencue", description: "Memoria, archivos, computadora y automatizaciones de un agente de OpenCue", ready: false, problem: "Elegí qué agente de OpenCue expone sus herramientas" },
   { name: "lumina", command: "/Users/you/.local/bin/lumina", args: ["mcp"], env: {}, url: "", headers: {}, enabled: true, source: "app:lumina", description: "Reuniones, transcripciones, notas y fuentes indexadas", ready: true, problem: "" },
   { name: "openblocks", command: "/Users/you/.local/bin/openblocks", args: ["mcp"], env: {}, url: "", headers: {}, enabled: true, source: "app:openblocks", description: "Buscar, leer, crear y editar las páginas del vault de OpenBlocks (tu second brain)", ready: true, problem: "" },
+  { name: "spaces", command: "/Users/you/.local/bin/spaces", args: ["mcp"], env: {}, url: "", headers: {}, enabled: true, source: "app:spaces", description: "Crear, editar, ejecutar, probar y borrar mini apps (spaces)", ready: true, problem: "" },
   { name: "github", command: "", args: [], env: {}, url: "https://api.githubcopilot.com/mcp/", headers: {}, enabled: false, source: "import:claude-code", description: "", ready: true, problem: "" },
 ];
 
@@ -252,6 +254,7 @@ export const mock = {
         const c = chats.find((x) => x.id === a.id);
         if (c && a.title) c.title = a.title;
         if (c && a.project != null) c.project = a.project;
+        if (c && a.params != null) c.params = a.params as Record<string, unknown>;
         return c;
       }
       case "files_inspect":

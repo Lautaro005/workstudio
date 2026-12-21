@@ -99,6 +99,6 @@ jobs:
       - run: sh -n install.sh
       - run: shellcheck -S warning install.sh || true
       - name: Catalog is valid JSON
-        run: python3 -c "import json;d=json.load(open('catalog/apps.json'));assert {a['id'] for a in d['apps']}>={'brain','opencue','lumina','openblocks','llamacpp'}"
+        run: python3 -c "import json;d=json.load(open('catalog/apps.json'));assert {a['id'] for a in d['apps']}>={'brain','opencue','lumina','openblocks','spaces','llamacpp'}"
       - name: Versions agree and the changelog has an entry
         run: python3 .github/scripts/check_version.py

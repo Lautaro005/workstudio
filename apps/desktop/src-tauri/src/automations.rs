@@ -292,7 +292,7 @@ pub fn run(app: &AppHandle, id: &str) -> anyhow::Result<String> {
                 ..Default::default()
             },
         )?;
-        let _ = crate::chat::update(&chat, Some(format!("⚡ {}", a.name)), None);
+        let _ = crate::chat::update(&chat, Some(format!("⚡ {}", a.name)), None, None);
         Ok(chat)
     })();
     {

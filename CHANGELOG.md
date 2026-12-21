@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.11 — 2026-12-21
+
+- **Model settings in the chat.** The gear at the top right of every chat (it replaces the ⋯ menu there) sets how a
+  local model answers: **thinking** (Auto, Yes, No, and the effort for models like gpt-oss), **temperature**, **Top P**,
+  **Min P**, **Top K**, **repeat penalty**, **max tokens**, **seed** and whether the model gets **tools** at all.
+  Empty fields keep the model's own defaults. They go to Ollama (`think` and `options`) and to llama.cpp
+  (`chat_template_kwargs` and the sampling fields), are saved in the chat, and **Use in new chats** makes them the
+  default. Claude Code, Codex, Gemini and OpenCue agents keep their own settings (the panel says so). A dot on the
+  gear shows that the chat has its own settings.
+- **Right click on a chat.** Every chat in the list has a menu on right click, or from its three dots (they replace
+  the trash icon): open, rename, move to a project, take it out of one, and delete. It works with the keyboard
+  (arrows, Esc) and stays inside the window.
+- **Spaces joins the family.** The new app [Spaces](https://github.com/Lautaro005/Spaces) (mini apps an AI builds,
+  tests and uses, like Hugging Face Spaces but local) is in Apps and in the sidebar with its status and version, opens
+  inside WorkStudio, stops with `POST /api/quit`, gets updates and notices like the others, and its MCP server
+  (`spaces mcp`) joins the hub as `spaces__*` (on or off in Settings → Apps). The chat has a **Spaces** tool switch in
+  **+**, and `install.sh --all` / `WORKSTUDIO_WITH` install it too. If Spaces had to use another port, WorkStudio
+  reads it from `~/.spaces/port` (catalog field `port_file`, available for any app).
+- **Sidebar**: the line "Local · N running" under your name is gone; your name sits centered next to your avatar.
+
 ## 0.1.10 — 2026-12-20
 
 - **Settings → Apps, one row per app.** Each app with its own server has a single row (logo, name and whether it's

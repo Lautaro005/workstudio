@@ -3,7 +3,7 @@
 // Ollama model or an OpenCue agent (@name), with brain, Lumina and web search as pills, files and a
 // working folder attached, skills and projects. The system prompt is built on the Rust side.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Chats, Folder, Folders, MessageSquarePlus, MoreHorizontal, Search, Trash2, Pencil, X, Lock, Shapes } from "../components/icons";
+import { Chats, Folder, Folders, MessageSquarePlus, MoreHorizontal, Search, Trash2, Pencil, X, Lock, Shapes, Share, FileText, FilePdf, ChevronDown, ChevronRight } from "../components/icons";
 import { call, inTauri, type Attachment, type ChatParams, type Chat as ChatT, type ChatModel, type ChatSummary, type McpServer, type OpenCueAgent, type Project, type Skill } from "../lib/api";
 import { useStore } from "../lib/store";
 import { locale, useLang, useT } from "../lib/i18n";
@@ -14,6 +14,8 @@ import { collectArtifacts, parseParts, type Artifact } from "../lib/artifacts";
 import { Composer, emptyDraft, PILLS, type Draft, type Pill } from "../components/chat/Composer";
 import { AnswerBody, BotMessage, lookOfModel, Notice, Thinking, ToolList, UserMessage } from "../components/chat/Message";
 import { ArtifactList, ArtifactPanel } from "../components/chat/ArtifactPanel";
+import { chatMarkdown, chatPrintPage, exportName } from "../lib/chatExport";
+import { openPage, saveAs } from "../lib/files";
 import { ArtifactsLibrary } from "./ChatArtifacts";
 import { ProjectModal, ProjectPage, ProjectsList, SkillsModal } from "./ChatProject";
 import { Glyph } from "../components/ui";
@@ -331,6 +333,20 @@ export function Chat() {
     reloadList();
     if (id === current && chat) setChat({ ...chat, title });
   };
+  const shareChat = async (id: string, as: "md" | "pdf") => {
+    try {
+      const c = await call<ChatT | null>("chat_get", { id });
+      if (!c?.messages.length) {
+        toast(t("Este chat todavía no tiene mensajes"), "error");
+        return;
+      }
+      const o = { lang, modelName, project: projectOf(c.project)?.name };
+      if (as === "md") await saveAs(exportName(c, "md"), chatMarkdown(c, o));
+      else await openPage(exportName(c, "html"), chatPrintPage(c, o));
+    } catch (e) {
+      toast(String(e), "error");
+    }
+  };
   const deleteChat = async (id: string) => {
     await call("chat_delete", { id });
     if (id === current) newChat();
@@ -585,6 +601,7 @@ export function Chat() {
           onClose={() => setMenuFor(null)}
           onOpen={() => openChat(menuFor.id)}
           onRename={() => setRenaming(menuFor.id)}
+          onShare={(as) => shareChat(menuFor.id, as)}
           onMove={(p) => moveChat(menuFor.id, p)}
           onDelete={() => deleteChat(menuFor.id)}
         />
@@ -663,6 +680,7 @@ function ChatMenu({
   onClose,
   onOpen,
   onRename,
+  onShare,
   onMove,
   onDelete,
 }: {
@@ -673,11 +691,13 @@ function ChatMenu({
   onClose: () => void;
   onOpen: () => void;
   onRename: () => void;
+  onShare: (as: "md" | "pdf") => void;
   onMove: (id: string) => void;
   onDelete: () => void;
 }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
+  const [sharing, setSharing] = useState(false);
   const [pos, setPos] = useState({ left: x, top: y });
   useOverlay(true);
   // Keep the menu inside the window.
@@ -686,7 +706,7 @@ function ChatMenu({
     if (!el) return;
     const r = el.getBoundingClientRect();
     setPos({ left: Math.max(8, Math.min(x, window.innerWidth - r.width - 8)), top: Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) });
-  }, [x, y]);
+  }, [x, y, sharing]);
   useEffect(() => {
     const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && onClose();
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -722,6 +742,27 @@ function ChatMenu({
       <button className="menu-item" role="menuitem" onClick={act(onRename)}>
         <Pencil /> {t("Renombrar")}
       </button>
+      <button className="menu-item" role="menuitem" aria-haspopup="true" aria-expanded={sharing} onClick={() => setSharing(!sharing)}>
+        <Share /> {t("Compartir")} <span className="muted">{sharing ? <ChevronDown /> : <ChevronRight />}</span>
+      </button>
+      {sharing && (
+        <div className="chat-menu-share">
+          <button className="menu-item two" role="menuitem" onClick={act(() => onShare("md"))}>
+            <FileText />
+            <span>
+              {t("Markdown (.md)")}
+              <small>{t("Para seguirlo con otra IA")}</small>
+            </span>
+          </button>
+          <button className="menu-item two" role="menuitem" onClick={act(() => onShare("pdf"))} title={t("Se abre en el navegador con el diálogo de impresión: elegí «Guardar como PDF».")}>
+            <FilePdf />
+            <span>
+              {t("PDF")}
+              <small>{t("Para mandárselo a alguien")}</small>
+            </span>
+          </button>
+        </div>
+      )}
       <div className="menu-label">{t("Mover a proyecto")}</div>
       <div className="chat-menu-projects">
         {projects.map((p) => (

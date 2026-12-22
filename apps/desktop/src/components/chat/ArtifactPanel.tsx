@@ -4,11 +4,11 @@
 // protocol (with its own CSP), never inside the app's page.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { ArrowLeft, BookOpen, Browser, Check, ChevronDown, Code, Copy, Download, Eye, ExternalLink, ImageIc, Loader2, Printer, Shapes, Table, Warning, Wand, X } from "../icons";
 import { Markdown } from "../Markdown";
 import { call, inTauri } from "../../lib/api";
 import { checkHtml, fileNameFor, groupOf, mermaidPage, parseCsv, printPage, withProbe, type Artifact, type Issue } from "../../lib/artifacts";
+import { esc, openPage, saveAs } from "../../lib/files";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { usePopover } from "../ui";
@@ -72,8 +72,6 @@ function CsvView({ text }: { text: string }) {
     </div>
   );
 }
-
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export const artifactIcon = (type: string) => {
   const g = groupOf(type);
@@ -207,37 +205,6 @@ export function ArtifactPanel({
       setTimeout(() => setCopied(false), 1300);
     } catch {
       toast(t("No pude copiar al portapapeles"), "error");
-    }
-  };
-  const saveAs = async (name: string, content: string) => {
-    if (!inTauri) {
-      const url = URL.createObjectURL(new Blob([content], { type: "text/plain" }));
-      const el = document.createElement("a");
-      el.href = url;
-      el.download = name;
-      el.click();
-      URL.revokeObjectURL(url);
-      return;
-    }
-    const path = await saveDialog({ defaultPath: name });
-    if (!path) return;
-    try {
-      await call("artifact_save", { path, content });
-      toast(t("Guardado en {path}", { path }), "success");
-    } catch (e) {
-      toast(String(e), "error");
-    }
-  };
-  const openPage = async (name: string, html: string) => {
-    if (!inTauri) {
-      const w = window.open(URL.createObjectURL(new Blob([html], { type: "text/html" })), "_blank");
-      if (!w) toast(t("El navegador bloqueó la ventana"), "error");
-      return;
-    }
-    try {
-      await call("artifact_open", { name, content: html });
-    } catch (e) {
-      toast(String(e), "error");
     }
   };
   const base = fileNameFor(a).replace(/\.[^.]+$/, "");

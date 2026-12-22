@@ -49,6 +49,25 @@ const chats: MockChat[] = [
       },
     ],
   },
+  {
+    id: "c2",
+    title: "Patentes: repaso para el parcial",
+    created: now - 7200_000,
+    updated: now - 7100_000,
+    model: "ollama:qwen3:8b",
+    tools: ["openblocks"],
+    messages: [
+      { role: "user", text: "Pasame los conceptos de patentes a mi wiki", ts: now - 7200_000, model: "", tools: [], error: false, files: [{ name: "apuntes.pdf", path: "/Users/you/Desktop/apuntes.pdf", kind: "pdf", size: 120000 }] },
+      {
+        role: "assistant",
+        text: "Una patente da **20 años** de exclusividad desde la solicitud.\n\n_(Fuente: Notion/Personal/Universidad/Elementos de Derecho Comercial/Patentes/Patentes.md)_\n\nSi te sirve de repaso, lo copio en una página *study* de tu wiki:\n\n<artifact id=\"patentes\" type=\"markdown\" title=\"Patentes (Conceptos)\">\n# Patentes\n\n- Novedad\n- Altura inventiva\n- Aplicación industrial\n</artifact>\n\nLo pegué en tu universidad de *Elementos de Derecho Comercial/Patentes/Patentes.md*. Ahora podés estudiarlo de ahí con los modos flashcard y quiz de la página.\n\n- Script: `~/Proyectos/wiki/src/mis_notas/sync_pages.py:42`\n- Planilla: /Users/you/Documents/Mi Facultad/Notas 2026.xlsx\n- [El índice](Universidad/indice.md) y https://example.com/docs/a.md\n\n| Archivo | Estado |\n|---|---|\n| Universidad/Penal/Resumen final.pdf | listo |",
+        ts: now - 7100_000,
+        model: "ollama:qwen3:8b",
+        tools: [{ name: "openblocks__edit_page", ok: true }],
+        error: false,
+      },
+    ],
+  },
 ];
 
 let statuses = [

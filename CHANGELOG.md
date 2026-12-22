@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.13 — 2026-12-22
+
+- **Notifications carry their app's logo.** A notice from brain shows brain's logo, one from Lumina shows Lumina's, and
+  so on; WorkStudio's own (MCP connections, CLI updates, tests) show WorkStudio's. In the bell, Home and Activity a small
+  mark on the logo says whether it's an update, a warning or good news. System notifications have it too: as the icon
+  on Linux and Windows, and on the right on macOS, which always keeps WorkStudio's icon on the left. The number on the
+  bell no longer hides the bell.
+- **File locations in the chat are pills.** When an answer names a file by its location
+  (`Notion/University/Commercial Law/Patents.md`, `~/notes/todo.md`, `C:\Users\…`, `src/app.ts:42`), the chat shows a
+  pill with the kind of file, its name and its last folders. The full path is in the tooltip and a click copies it. It
+  works in plain text, italics, bold, code, tables and links to local files; web addresses stay links. File names with
+  underscores no longer turn into italics.
+- **Share a chat.** The menu of each chat (three dots or right click) has **Share**: **Markdown (.md)**, the whole
+  conversation in order with its artifacts, ready for another AI to continue; or **PDF**, a clean page that opens in your
+  browser with the print dialog (Save as PDF), to send to someone. The model's reasoning, your working folder and the
+  location of the attached files stay out.
+- **Collapsed sidebar with its groups.** Folded, the sidebar keeps the views, your apps and the system items apart with a
+  line, like the full one. In short windows the list scrolls instead of running over your name.
+
 ## 0.1.12 — 2026-12-21
 
 - **The Tailscale URL works from cloud AIs.** URL access publishes on Funnel's port 443, so the URL has no port

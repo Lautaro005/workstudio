@@ -156,10 +156,12 @@ a { color: var(--clay); text-decoration: none; }
 .brand-name { font-family: var(--font-display); font-weight: 600; font-size: 17px; letter-spacing: -0.02em; line-height: 1.05; }
 .brand-name em { font-style: italic; font-weight: 500; color: var(--clay); }
 .brand-sub { font-size: 11px; color: var(--ink-3); letter-spacing: 0.02em; }
-.collapsed .brand-text, .collapsed .nav-label, .collapsed .nav-section, .collapsed .nav-badge, .collapsed .me-text { display: none; }
+.collapsed .brand-text, .collapsed .nav-label, .collapsed .nav-badge, .collapsed .me-text { display: none; }
 .collapsed .brand { justify-content: center; padding-left: 0; padding-right: 0; }
 
-.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.nav::-webkit-scrollbar { display: none; }
+.nav > * { flex-shrink: 0; }
 .nav-section { font-size: 11px; color: var(--ink-4); font-weight: 600; padding: 20px 10px 6px; }
 .nav-item {
   display: flex; align-items: center; gap: 10px;
@@ -177,6 +179,8 @@ a { color: var(--clay); text-decoration: none; }
 .nav-app .glyph { width: 22px; height: 22px; border-radius: 6px; }
 .nav-app .glyph svg { width: 13px; height: 13px; }
 .nav-app .dot { margin-left: auto; }
+/* Collapsed, the groups stay apart: the section title becomes a line. */
+.collapsed .nav-section { height: 1px; padding: 0; margin: 10px 12px; background: var(--line-strong); font-size: 0; flex-shrink: 0; }
 .collapsed .nav-item { justify-content: center; padding: 8px; }
 .collapsed .nav-app .dot { position: absolute; right: 8px; top: 7px; }
 
@@ -220,7 +224,7 @@ kbd { font-family: var(--font-ui); font-size: 11px; font-weight: 650; color: var
 .icon-btn:hover { background: var(--paper-sunk); color: var(--ink); }
 .icon-btn.on { background: var(--paper-sunk); color: var(--ink); }
 .icon-btn svg { width: 18px; height: 18px; }
-.icon-btn .pip { position: absolute; top: 5px; right: 5px; min-width: 15px; height: 15px; border-radius: 10px; background: var(--clay); color: var(--on-accent); font-size: 9.5px; font-weight: 800; display: grid; place-items: center; padding: 0 4px; border: 2px solid var(--paper); box-sizing: content-box; }
+.icon-btn .pip { position: absolute; top: 1px; right: -1px; min-width: 7px; height: 13px; border-radius: 10px; background: var(--clay); color: var(--on-accent); font-size: 9.5px; font-weight: 800; display: grid; place-items: center; padding: 0 3px; border: 2px solid var(--paper); box-sizing: content-box; }
 .icon-btn.sm { width: 26px; height: 26px; border-radius: 6px; }
 .icon-btn.sm svg { width: 15px; height: 15px; }
 
@@ -1112,3 +1116,25 @@ input.rename.title { flex: 0 1 360px; font-size: 14px; font-weight: 650; }
 .ms-num input { width: 100%; box-sizing: border-box; height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--card); font-size: 12.5px; min-width: 0; color: var(--ink); }
 .ms-num input:focus { outline: none; border-color: var(--clay); }
 .ms-foot { display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.chat-menu .menu-item[aria-expanded] .muted { display: grid; }
+.chat-menu .menu-item[aria-expanded] .muted svg { width: 12px; height: 12px; }
+.chat-menu-share { margin: 2px 0 4px 12px; padding-left: 6px; border-left: 1px solid var(--line-strong); }
+.chat-menu-share small { display: block; font-size: 11.5px; font-weight: 500; color: var(--ink-3); }
+.chat-menu-share svg { margin-top: 2px; }
+
+/* The location of a file in an answer */
+.path-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 25px; padding: 0 10px 0 8px; margin: 1px 0; border-radius: 20px; border: 1px solid var(--line-strong); background: var(--card); color: var(--ink); font-family: var(--font-ui); font-size: 12.5px; font-style: normal; font-weight: 500; line-height: 1; vertical-align: middle; transition: border-color 0.12s, background 0.12s; }
+.path-pill:hover { border-color: var(--clay); background: var(--card-hover); }
+.path-pill svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--clay); }
+.path-pill.ok svg { color: var(--olive); }
+.path-pill b { font-weight: 650; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; min-width: 0; }
+.path-pill span { color: var(--ink-3); font-size: 11.5px; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1000 auto; min-width: 0; max-width: 260px; }
+
+/* Notices: the logo of the app, with a mark for the kind */
+.note-ic { position: relative; flex-shrink: 0; align-self: flex-start; }
+.note-ic .brand-mark { width: 32px; height: 32px; }
+.note .note-ic .glyph .brand-mark { width: 100%; height: 100%; }
+.note-mark { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--card); color: var(--on-accent); }
+.note-mark.olive { background: var(--olive); }
+.note-mark.mustard { background: var(--mustard); }
+.note-mark svg { width: 9px; height: 9px; }

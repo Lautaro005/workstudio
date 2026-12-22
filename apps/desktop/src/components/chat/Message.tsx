@@ -156,7 +156,7 @@ export function AnswerBody({ text, onArtifact, activeArtifact, versionOf }: { te
     <>
       {parts.map((p, i) =>
         p.kind === "text" ? (
-          p.text.trim() ? <Markdown key={i} text={p.text} /> : null
+          p.text.trim() ? <Markdown key={i} text={p.text} paths="pill" /> : null
         ) : (
           <ArtifactCard key={i} a={p.artifact} version={versionOf(p.artifact)} active={activeArtifact === `${p.artifact.id}#${versionOf(p.artifact)}`} onOpen={() => onArtifact(p.artifact)} />
         ),

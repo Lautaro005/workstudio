@@ -39,12 +39,12 @@ command: `workstudio` opens it, `workstudio update` updates it, `workstudio unin
 |---|---|
 | **Workspace** | Home with every app's status and version; sidebar with live status; Google-style app launcher; ⌘K palette. Spanish and English. |
 | **Apps inside** | Each app opens on its details; brain's dashboard and Lumina can also be used inside WorkStudio (with the preferences of their own window), or open there directly if you check it. OpenCue opens in its own window. |
-| **Chat** | Like Claude's: talk to Claude Code, Codex, Gemini, any Ollama or llama.cpp model or an OpenCue agent (@name). Projects with instructions, knowledge files and a working folder; attach files and photos; skills from every tool under titles, searched with `/`; artifacts in a side panel and in Chat → Artifacts; autocompact for local models; brain, Lumina, OpenBlocks and web search from the + menu. Conversations stay in `~/.workstudio/chats`. |
+| **Chat** | Like Claude's: talk to Claude Code, Codex, Gemini, any Ollama or llama.cpp model or an OpenCue agent (@name). Projects with instructions, knowledge files and a working folder; attach files and photos; skills from every tool under titles, searched with `/`; artifacts in a side panel and in Chat → Artifacts; autocompact for local models; share a chat as Markdown or PDF; brain, Lumina, OpenBlocks and web search from the + menu. Conversations stay in `~/.workstudio/chats`. |
 | **Second brain** | Your OpenBlocks vault as the chat's context folder, after Ben AI's method: the AI reads the `AGENTS` routing map first, saves insights (not raw data), keeps the structure fixed and puts the business first. Three built-in skills set it up, update it and clean it. |
 | **Automations** | Prompts that run on a schedule (daily, chosen weekdays, every N minutes or by hand) as a new chat, with the model, pills, skills, project and folder you pick. Templates for the daily update and the weekly health check. |
 | **Terminals** | Up to six real terminals in a grid. Profiles for Claude Code, Codex, Gemini CLI, Cursor Agent, brain, lumina and opencue. |
 | **One MCP server** | `workstudio mcp` joins the tools of your apps (and the servers you add) under one server, named `<app>__<tool>`. Terminals and the chat get it automatically; connect Claude Code, Claude Desktop, Codex, Cursor, Gemini or Windsurf with one click (with a backup), or share it by URL with cloud AIs through Tailscale, ngrok or Cloudflare. |
-| **Notifications** | brain vault changes, Lumina meetings, apps that start or stop, new versions — in the app and as system notifications. |
+| **Notifications** | brain vault changes, Lumina meetings, apps that start or stop, new versions — in the app and as system notifications. Each one carries the logo of the app it comes from. |
 | **Updates** | Checks GitHub releases and npm every few hours; updates each app and CLI from a terminal and reads the installed version again when the command ends; WorkStudio updates itself (signed bundles). |
 | **Models** | Settings → Models: choose which models of each provider show in the chat picker and add your own by ID. |
 | **llama.cpp** | Start `llama-server` from Apps and use Llama Chat inside WorkStudio or in the browser, with the MCP servers of brain, Lumina, OpenBlocks and OpenCue already added. |
@@ -121,6 +121,12 @@ HTTP servers you add are passed next to it, as they are. The servers it carries:
   structure alone and flag anything that conflicts with the business goals. The method comes from Ben AI's
   "18 tips for an AI second brain".
 - **Tools used** show as one plain line ("Used 2 tools") that expands, without a box or background.
+- **File pills**: `lib/filePaths.ts` finds the locations of files in an answer (strict in running text, looser inside
+  code, italics, quotes or brackets, where the edges are known) and `components/PathPill.tsx` draws them; a click
+  copies the path.
+- **Share a chat**: `lib/chatExport.tsx` turns a saved chat into Markdown (front matter, one numbered heading per
+  message, artifacts whole in code fences) or into a printable page for PDF. Reasoning, the working folder and the
+  paths of attachments are left out.
 - **Artifacts**: `<artifact id type title>` blocks (markdown, html, code, svg, mermaid, csv) open in a side panel
   (preview, code, versions, copy, download, PDF through the print dialog); **Chat → Artifacts** lists every artifact of
   every chat. HTML runs in a sandboxed frame served by WorkStudio's `wsart:` protocol, with a probe that reports runtime

@@ -295,6 +295,6 @@ body{font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif
 h1,h2,h3{line-height:1.25;margin:1.4em 0 .5em}h1{font-size:26px}h2{font-size:20px}h3{font-size:16px}
 table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid #d6d3d1;padding:6px 9px;text-align:left;vertical-align:top}th{background:#f5f5f4}
 pre{background:#f5f5f4;padding:12px;border-radius:8px;white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Menlo,monospace}code{font-family:ui-monospace,Menlo,monospace}
-blockquote{border-left:3px solid #d6d3d1;margin:0;padding-left:14px;color:#57534e}img,svg{max-width:100%}
+blockquote{border-left:3px solid #d6d3d1;margin:0;padding-left:14px;color:#57534e}img,svg{max-width:100%}.md-copy{display:none}
 @media print{body{margin:0;max-width:none}a{color:inherit}}
 </style></head><body>${bodyHtml}<script>window.addEventListener("load",function(){setTimeout(function(){window.print()},350)})</script></body></html>`;

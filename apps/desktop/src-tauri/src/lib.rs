@@ -8,6 +8,7 @@ mod hub;
 mod llamacpp;
 mod mcp;
 mod net;
+mod notices;
 mod paths;
 mod projects;
 mod prompt;

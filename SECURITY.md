@@ -8,7 +8,7 @@ reports are taken seriously and handled privately.
 
 | Version | Supported |
 |---|---|
-| Latest release (`0.1.x`, currently 0.1.7) | ✅ |
+| Latest release (`0.1.x`, currently 0.1.13) | ✅ |
 | Older | ❌ — please update first (WorkStudio updates itself) |
 
 ## Reporting a vulnerability
@@ -36,7 +36,7 @@ expect. Remove API keys and personal data from logs.
   manages; the first write keeps a `.bak-workstudio` copy of the original file. Disconnecting removes only those servers.
   Server definitions, including environment variables you add, live in `~/.workstudio/mcp.json` on your machine.
 - **URL access is off by default, token-protected and read-only by default.** MCP → Use with another AI → By URL
-  starts `workstudio mcp --http` on `127.0.0.1:8771` only, and a tunnel you choose (Tailscale Funnel on port 8443,
+  starts `workstudio mcp --http` on `127.0.0.1:8771` only, and a tunnel you choose (Tailscale Funnel on port 443,
   ngrok, or Cloudflare) publishes it. Every request needs the secret token (in the path `/<token>/mcp` or as
   `Authorization: Bearer`, compared in constant time); without it the answer is a plain 404. The token is read on every
   request, so *Make a new secret URL* cuts the old one at once. In read-only mode (the default) only tools that read
@@ -81,6 +81,12 @@ expect. Remove API keys and personal data from logs.
 - **Private files.** `~/.workstudio` is `0700` and new files in it are `0600` on macOS and Linux (settings with the
   llama.cpp key, `mcp.json` with environment variables, chats, generated configs). Files of other programs that
   WorkStudio edits (for example `~/.claude.json`) keep their permissions.
+- **Sharing a chat writes a file, nothing else.** Share (in a chat's menu) saves a Markdown file where you choose, or
+  opens a local page in your browser to print it as PDF; nothing is uploaded. The export leaves out the model's
+  reasoning, the working folder and the paths of attached files, but it has everything you and the model wrote
+  (including what tools returned into an answer): read it before sending it. Everything the model wrote is escaped in
+  the printable page, which has no scripts besides the one that opens the print dialog; SVG artifacts go in as images,
+  where scripts don't run. The page stays in `~/.workstudio/artifacts/export/` until you delete it.
 - **Network.** WorkStudio talks to your apps on 127.0.0.1, to `api.github.com` (latest releases) and to
   `registry.npmjs.org` (latest CLI versions). Nothing about you is sent anywhere.
 - **Updates.** The in-app updater only installs bundles signed with the release key (minisign) from this repository's

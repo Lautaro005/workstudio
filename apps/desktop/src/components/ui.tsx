@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Bot, Box, Brain, Check, CircleAlert, Copy, Info, NotebookPen, Sparkles, SquareTerminal, GitBranch, Cpu, Gem, MousePointer2, RefreshCw, Bell, Plug,
+  Bot, Box, Brain, Check, CircleAlert, Copy, NotebookPen, Sparkles, SquareTerminal, GitBranch, Cpu, Gem, MousePointer2, RefreshCw,
 } from "./icons";
 import { useStore } from "../lib/store";
 import { locale, resolveLang, tt } from "../lib/i18n";
@@ -164,21 +164,31 @@ export function timeAgo(ts: number) {
   return new Date(ts).toLocaleDateString(locale(lang), { day: "numeric", month: "short" });
 }
 
+/** The logo of the app a notice comes from, or WorkStudio's for its own (MCP, updates of CLIs…),
+ * with a small mark for what kind of notice it is. */
 export function NoteIcon({ kind, app }: { kind: string; app: string }) {
-  const apps = useStore((s) => s.apps);
-  const def = apps.find((a) => a.id === app);
-  if (def) return <Glyph icon={def.icon} color={def.color} />;
+  const def = useStore((s) => s.apps).find((a) => a.id === app);
   const map: Record<string, [typeof Box, string]> = {
     success: [Check, "olive"],
     warning: [CircleAlert, "mustard"],
     update: [RefreshCw, "mustard"],
-    activity: [Bell, "clay"],
-    info: [Info, "ink"],
   };
-  const [I, c] = map[kind] ?? [Plug, "ink"];
+  const mark = map[kind];
+  const I = mark?.[0];
   return (
-    <span className={`glyph ${c}`}>
-      <I />
+    <span className="note-ic">
+      {def ? (
+        <Glyph icon={def.icon} color={def.color} />
+      ) : (
+        <span className="glyph has-brand tile">
+          <Logo size={32} />
+        </span>
+      )}
+      {I && (
+        <span className={`note-mark ${mark[1]}`}>
+          <I />
+        </span>
+      )}
     </span>
   );
 }

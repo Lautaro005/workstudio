@@ -9,7 +9,7 @@ import {
   MagnifyingGlassIcon, HardDrivesIcon, GearSixIcon, SparkleIcon, StopIcon, TerminalWindowIcon, SunIcon, TrashIcon, LinkBreakIcon, WrenchIcon, XIcon,
   SlidersHorizontalIcon, EyeIcon, EyeSlashIcon, PaperclipIcon, FolderSimpleIcon, FolderSimplePlusIcon, LightningIcon, AtIcon, PencilSimpleIcon,
   CaretRightIcon, ImageIcon, FilePdfIcon, FileIcon, FileTextIcon, CodeIcon, BrowserIcon, LockSimpleIcon, FoldersIcon, ChatsCircleIcon, BookOpenIcon,
-  ArrowLeftIcon, SidebarSimpleIcon, FloppyDiskIcon, LightbulbIcon, MagicWandIcon, ClockIcon, MicrophoneIcon, WaveformIcon, ShapesIcon, TableIcon, FlowArrowIcon, PrinterIcon, WarningIcon, type IconProps as PIconProps, type IconWeight,
+  ArrowLeftIcon, SidebarSimpleIcon, FloppyDiskIcon, LightbulbIcon, MagicWandIcon, ClockIcon, MicrophoneIcon, WaveformIcon, ShapesIcon, TableIcon, FlowArrowIcon, PrinterIcon, WarningIcon, ShareNetworkIcon, type IconProps as PIconProps, type IconWeight,
 } from "@phosphor-icons/react";
 
 export type IconProps = {
@@ -124,3 +124,4 @@ export const Table = mk(TableIcon);
 export const Flow = mk(FlowArrowIcon);
 export const Printer = mk(PrinterIcon);
 export const Warning = mk(WarningIcon);
+export const Share = mk(ShareNetworkIcon);

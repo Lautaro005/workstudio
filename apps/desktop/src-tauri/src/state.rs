@@ -9,7 +9,6 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter};
-use tauri_plugin_notification::NotificationExt;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
@@ -94,7 +93,7 @@ pub fn notify(app: &AppHandle, app_id: &str, kind: &str, title: &str, body: &str
     save_notes();
     let _ = app.emit("ws-notification", &n);
     if settings.system_notifications && (app_id.is_empty() || settings.app_notifies(app_id)) {
-        let _ = app.notification().builder().title(title).body(body).show();
+        crate::notices::show(app, app_id, title, body);
     }
 }
 

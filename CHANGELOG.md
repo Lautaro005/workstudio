@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.14 — 2026-12-23
+
+- **New design.** WorkStudio is now a patch bay: on Home each app is a module with its state, and a cable plugs it into
+  the shared MCP server (click the jack to plug or unplug it). One system for the whole app, light and dark: solid
+  outlines, ink for what is selected, a filled dot for what is running, always with the word next to it. New logo colors,
+  narrow windows fold the sidebar by themselves, and everything can be used from the keyboard. The website has the same
+  look, with real screenshots.
+- **One toggle to choose where each app opens.** Settings → Apps (and each app's details) replaces the two columns of
+  switches with a toggle. **In WorkStudio**: the app opens right inside, without stopping at its details. **In its own
+  app**: it opens in its own window and WorkStudio only shows it as running. It works the same from Home, Apps, the
+  sidebar, the launcher, the search bar and the tray menu, which now lists every app of the family. Which apps start
+  with WorkStudio is a list of its own, below.
+- **Settings → Permissions.** What WorkStudio can do on your computer, in one place: the folders macOS protects, Full Disk
+  Access, microphone, speech and notifications, plus the folders your chats, projects and automations use, with a button
+  to make each one read-only.
+- **macOS asks for a folder once.** The Desktop prompt came back several times because every app WorkStudio starts asked
+  on its own. WorkStudio now settles each folder once, on behalf of the apps it opens. After an update macOS may ask one
+  more time.
+- **URL access.** Turning read-only on or off no longer restarts the tunnel (with a quick Cloudflare tunnel that changed the
+  URL). If another app doesn't let go of the Tailscale URL, the server still starts and the card says who has it. The
+  token is accepted with any spelling of `Bearer`, and oversized requests are cut before they are read. Lumina joins the
+  apps that take turns with the URL.
+
 ## 0.1.13 — 2026-12-22
 
 - **Notifications carry their app's logo.** A notice from brain shows brain's logo, one from Lumina shows Lumina's, and

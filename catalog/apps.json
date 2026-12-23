@@ -27,6 +27,10 @@
         "unix": "brain --no-browser",
         "windows": "brain --no-browser"
       },
+      "open": {
+        "unix": "brain app",
+        "windows": "brain app"
+      },
       "stop": {
         "url": "http://127.0.0.1:8765/api/quit",
         "header": "X-Brain",
@@ -146,6 +150,10 @@
         "unix": "lumina serve --port 47770",
         "windows": "lumina serve --port 47770"
       },
+      "open": {
+        "unix": "lumina app",
+        "windows": "lumina app"
+      },
       "stop": {
         "url": "http://127.0.0.1:47770/api/quit",
         "header": "X-Lumina",
@@ -209,6 +217,10 @@
         "unix": "openblocks serve",
         "windows": "openblocks serve"
       },
+      "open": {
+        "unix": "openblocks",
+        "windows": "openblocks"
+      },
       "stop": {
         "url": "http://127.0.0.1:47880/api/quit",
         "header": "X-OpenBlocks",
@@ -269,6 +281,10 @@
       "start": {
         "unix": "spaces serve",
         "windows": "spaces serve"
+      },
+      "open": {
+        "unix": "spaces start",
+        "windows": "spaces start"
       },
       "stop": {
         "url": "http://127.0.0.1:47990/api/quit",

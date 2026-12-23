@@ -125,7 +125,7 @@
 <ol>
 <li><b>Abrí WorkStudio.</b> En Inicio ves cada app con su estado (corriendo, detenida o no instalada) y su versión.</li>
 <li><b>Instalá lo que falte.</b> Las apps que no tenés muestran un botón Instalar, que corre su instalador en una terminal para que veas cada paso.</li>
-<li><b>Abrí una app.</b> Abrir la inicia si hace falta. brain y Lumina se pueden usar dentro de WorkStudio; OpenCue abre su propia ventana.</li>
+<li><b>Abrí una app.</b> Abrir la inicia si hace falta. brain, Lumina, OpenBlocks y Spaces se abren adentro de WorkStudio, o en su propia ventana si elegís <b>Desde la app</b>. OpenCue siempre abre la suya.</li>
 <li><b>Conectá tus agentes.</b> En MCP → Clientes, conectá Claude Code, Claude Desktop, Codex, Cursor, Gemini o Windsurf con un clic.</li>
 <li><b>Probá el chat o una terminal.</b> Los dos ya traen las herramientas de tus apps.</li>
 </ol>
@@ -136,7 +136,7 @@
 <ol>
 <li><b>Open WorkStudio.</b> Home shows each app with its status (running, stopped or not installed) and version.</li>
 <li><b>Install what's missing.</b> Apps you don't have show an Install button, which runs their installer in a terminal so you see every step.</li>
-<li><b>Open an app.</b> Open starts it if needed. brain and Lumina can be used inside WorkStudio; OpenCue opens its own window.</li>
+<li><b>Open an app.</b> Open starts it if needed. brain, Lumina, OpenBlocks and Spaces open inside WorkStudio, or in their own window if you choose <b>In its own app</b>. OpenCue always opens its own.</li>
 <li><b>Connect your agents.</b> In MCP → Clients, connect Claude Code, Claude Desktop, Codex, Cursor, Gemini or Windsurf in one click.</li>
 <li><b>Try the chat or a terminal.</b> Both already come with your apps' tools.</li>
 </ol>
@@ -198,6 +198,7 @@
 <div class="table-scroll"><table>
 <tr><th>Campo</th><th>Para qué sirve</th></tr>
 <tr><td><code>kind</code></td><td><code>web</code> (se abre dentro) o <code>native</code> (abre su propia ventana).</td></tr>
+<tr><td><code>open</code></td><td>Opcional, para apps <code>web</code> que además tienen ventana de escritorio: el comando que la abre. Con él, en Ajustes → Apps elegís dónde se abre.</td></tr>
 <tr><td><code>url</code>, <code>health</code></td><td>Dónde está la app y cómo saber si está corriendo (la respuesta debe contener <code>contains</code>).</td></tr>
 <tr><td><code>cli</code></td><td>El comando de la app; sirve para detectar si está instalada.</td></tr>
 <tr><td><code>repo</code></td><td>Repositorio de GitHub para ver versiones nuevas.</td></tr>
@@ -230,6 +231,7 @@
 <div class="table-scroll"><table>
 <tr><th>Field</th><th>What it's for</th></tr>
 <tr><td><code>kind</code></td><td><code>web</code> (opens inside) or <code>native</code> (opens its own window).</td></tr>
+<tr><td><code>open</code></td><td>Optional, for <code>web</code> apps that also have a desktop window: the command that opens it. With it, Settings → Apps lets you choose where the app opens.</td></tr>
 <tr><td><code>url</code>, <code>health</code></td><td>Where the app lives and how to tell it's running (the response must contain <code>contains</code>).</td></tr>
 <tr><td><code>cli</code></td><td>The app's command; used to detect whether it's installed.</td></tr>
 <tr><td><code>repo</code></td><td>GitHub repository used to check for new versions.</td></tr>
@@ -455,7 +457,7 @@
 <tr><td>General</td><td>Tu nombre (para el saludo), idioma (español, inglés o el del sistema), tema (claro, oscuro o el del sistema) y cerrar a la bandeja.</td></tr>
 <tr><td>Avisos</td><td>Avisos del sistema y un botón para probarlos.</td></tr>
 <tr><td>Permisos</td><td>Qué puede hacer WorkStudio en tu compu: las carpetas que protege macOS (Escritorio, Documentos, Descargas, discos y nubes), acceso total al disco, micrófono, voz y avisos. También las carpetas que usan tus chats, proyectos y automatizaciones, con un botón para que solo lean, para que editen o para quitarlas.</td></tr>
-<tr><td>Apps</td><td>Qué apps se abren dentro de WorkStudio.</td></tr>
+<tr><td>Apps</td><td>Dónde se abre cada app. <b>Desde WorkStudio</b>: adentro, directo. <b>Desde la app</b>: en su propia ventana, y WorkStudio solo muestra si está activa. También cuáles arrancan en segundo plano con WorkStudio.</td></tr>
 <tr><td>Chat</td><td>Tus instrucciones personales y las skills: ordenadas por origen, con buscador, y un clic para apagar o encender cada una (las apagadas no aparecen en el resto de la app).</td></tr>
 <tr><td>Modelos</td><td>Qué modelos de cada proveedor aparecen en el selector del chat, modelos propios agregados por su ID (Claude Code, Codex y Gemini) y la tarjeta de <b>llama.cpp</b>: estado, cargar, descargar de memoria, bajar y borrar modelos, clave de API y su interfaz web.</td></tr>
 <tr><td>Terminal</td><td>Tamaño de letra, shell y workspace de los agentes.</td></tr>
@@ -470,7 +472,7 @@
 <tr><td>General</td><td>Your name (for the greeting), language (Spanish, English or the system's), theme (light, dark or the system's) and close to the tray.</td></tr>
 <tr><td>Notifications</td><td>System notifications and a button to test them.</td></tr>
 <tr><td>Permissions</td><td>What WorkStudio can do on your computer: the folders macOS protects (Desktop, Documents, Downloads, drives and clouds), Full Disk Access, microphone, speech and notifications. Also the folders your chats, projects and automations use, with a button to let them only read, let them edit, or take them away.</td></tr>
-<tr><td>Apps</td><td>Which apps open inside WorkStudio.</td></tr>
+<tr><td>Apps</td><td>Where each app opens. <b>In WorkStudio</b>: right inside. <b>In its own app</b>: in its own window, and WorkStudio only shows whether it is running. Also which ones start in the background with WorkStudio.</td></tr>
 <tr><td>Chat</td><td>Your personal instructions and the skills: grouped by origin, with a search box, and one click to turn each one off or on (the ones that are off don't show up in the rest of the app).</td></tr>
 <tr><td>Models</td><td>Which models of each provider show in the chat picker, your own models added by ID (Claude Code, Codex and Gemini) and the <b>llama.cpp</b> card: status, load, unload, download and delete models, API key and its web interface.</td></tr>
 <tr><td>Terminal</td><td>Font size, shell and the agents' workspace.</td></tr>
@@ -601,7 +603,7 @@
       <div><h2><span data-l="es">La familia</span><span data-l="en">The family</span></h2><ul><li><a href="https://lautaro005.github.io/brain/">brain</a></li><li><a href="https://lautaro005.github.io/opencue/">OpenCue</a></li><li><a href="https://lautaro005.github.io/lumina/">Lumina</a></li><li><a href="https://lautaro005.github.io/openblocks/">OpenBlocks</a></li><li><a href="https://lautaro005.github.io/Spaces/">Spaces</a></li></ul></div>
       <div><h2><span data-l="es">Proyecto</span><span data-l="en">Project</span></h2><ul><li><a href="https://github.com/Lautaro005/workstudio">GitHub</a></li><li><a href="privacy.html"><span data-l="es">Privacidad</span><span data-l="en">Privacy policy</span></a></li><li><a href="https://github.com/Lautaro005/workstudio/blob/main/LICENSE"><span data-l="es">Licencia</span><span data-l="en">License</span></a></li></ul></div>
     </div>
-    <div class="legal"><span>© 2026 Lautaro Silva · Apache-2.0 + Commons Clause</span></div>
+    <div class="legal"><span>Apache-2.0 + Commons Clause</span></div>
   </div>
 </footer>
 

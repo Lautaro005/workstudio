@@ -1,7 +1,7 @@
 import { ArrowRight, Download, ExternalLink, Link2, MoreHorizontal, Play, RefreshCw, Square, Unlink, Loader2 } from "../components/icons";
 import { useCallback, useEffect, useState } from "react";
 import { call, here, isNewer, type AppDef, type McpClient, type McpServer } from "../lib/api";
-import { PROFILES, useStore } from "../lib/store";
+import { PROFILES, opensOutside, useStore } from "../lib/store";
 import { appText, useLang, useT } from "../lib/i18n";
 import { Dot, Glyph, NoteIcon, timeAgo, usePopover, termLook } from "../components/ui";
 import { BayRight, cableColor, JackArt, plugged, serverOf } from "../components/Bay";
@@ -18,24 +18,24 @@ function greeting() {
 
 /** State, update and the main action of an app: the same on the bay and in Apps. */
 function useApp(app: AppDef) {
-  const { statuses, busy, start, openApp, runCommand, updates } = useStore();
+  const { statuses, busy, openApp, runCommand, updates, settings } = useStore();
   const t = useT();
   const st = statuses[app.id];
   const upd = updates.find((u) => u.id === app.id && u.available && !!u.latest && (!st?.version || isNewer(u.latest, st.version)));
   const b = busy[app.id];
   const updating = !!busy[`run:${app.id}`];
   const state = b ? "busy" : st?.running ? "on" : st?.installed ? "idle" : "off";
-  const label = b === "start" ? t("Iniciando…") : b === "stop" ? t("Deteniendo…") : st?.running ? t("Corriendo") : st?.installed ? t("Detenido") : t("No instalado");
+  const label = b === "start" ? t("Iniciando…") : b === "stop" ? t("Deteniendo…") : b === "open" ? t("Abriendo…") : st?.running ? t("Corriendo") : st?.installed ? t("Detenido") : t("No instalado");
   const action = !st?.installed ? (
     <button className="btn primary" onClick={() => runCommand(t("Instalar {name}", { name: app.name }), here(app.install), "~", app.id)} disabled={updating}>
       <Download /> {t("Instalar")}
     </button>
-  ) : st.running || app.kind === "native" ? (
-    <button className="btn" onClick={() => (app.kind === "native" ? start(app.id) : openApp(app.id))} disabled={!!b}>
+  ) : st.running || opensOutside(app, settings) ? (
+    <button className="btn" onClick={() => openApp(app.id)} disabled={!!b}>
       {t("Abrir")}
     </button>
   ) : (
-    <button className="btn primary" onClick={() => start(app.id).then(() => openApp(app.id))} disabled={!!b}>
+    <button className="btn primary" onClick={() => openApp(app.id)} disabled={!!b}>
       {b ? <Loader2 className="spin" /> : <Play />} {t("Iniciar")}
     </button>
   );
@@ -50,7 +50,7 @@ function useApp(app: AppDef) {
 }
 
 function AppMenu({ app, extra }: { app: AppDef; extra?: (close: () => void) => React.ReactNode }) {
-  const { stop, go, runCommand } = useStore();
+  const { stop, showDetails, runCommand } = useStore();
   const { st, upd, updating } = useApp(app);
   const t = useT();
   const menu = usePopover();
@@ -72,7 +72,7 @@ function AppMenu({ app, extra }: { app: AppDef; extra?: (close: () => void) => R
               <Square /> {t("Detener")}
             </button>
           )}
-          <button className="menu-item" onClick={() => (close(), go(`app:${app.id}`))}>
+          <button className="menu-item" onClick={() => (close(), showDetails(app.id))}>
             <ArrowRight /> {t("Detalles")}
           </button>
           {extra?.(close)}
@@ -89,7 +89,7 @@ function AppMenu({ app, extra }: { app: AppDef; extra?: (close: () => void) => R
 
 /** Apps: one card per app. */
 export function AppCard({ app }: { app: AppDef }) {
-  const go = useStore((s) => s.go);
+  const showDetails = useStore((s) => s.showDetails);
   const t = useT();
   const lang = useLang();
   const a = useApp(app);
@@ -110,7 +110,7 @@ export function AppCard({ app }: { app: AppDef }) {
       </div>
       <div className="actions">
         {a.action}
-        <button className="btn" onClick={() => go(`app:${app.id}`)}>
+        <button className="btn" onClick={() => showDetails(app.id)}>
           {t("Detalles")}
         </button>
       </div>

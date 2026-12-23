@@ -36,6 +36,8 @@ export type AppDef = {
   process: string;
   version?: { file: string; cmd: string; json_url: string; field: string } | null;
   start: Cmds;
+  /** Opens the app's own desktop window; `start` only runs its server. */
+  open?: Cmds;
   stop?: { url: string; header: string; value: string } | null;
   install: Cmds;
   update: Cmds;
@@ -134,7 +136,8 @@ export type Settings = {
   close_to_tray: boolean;
   onboarded: boolean;
   language: "system" | "es" | "en" | string;
-  open_in_app: string[];
+  /** Apps opened in their own window instead of inside WorkStudio. */
+  own_window?: string[];
   chat_model?: string;
   chat_tools?: string[];
   /** Model ids hidden from the chat picker. */

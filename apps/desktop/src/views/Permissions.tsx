@@ -25,7 +25,7 @@ const FIRST = 4;
  * project and automation may use. Opening this page never makes the system ask. */
 export function Permissions() {
   const t = useT();
-  const { toast, go, openChatId, apps } = useStore();
+  const { toast, go, openChatId, showDetails, apps } = useStore();
   const [rep, setRep] = useState<PermissionReport | null>(null);
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState("");
@@ -115,7 +115,8 @@ export function Permissions() {
   const kind = (u: FolderUse) => (u.kind === "chat" ? t("Chat") : u.kind === "project" ? t("Proyecto") : t("Automatización"));
   const visit = (u: FolderUse) => {
     if (u.kind === "chat") openChatId(u.id);
-    go(u.kind === "automation" ? "automations" : u.kind === "app" ? `app:${u.id}` : "chat");
+    if (u.kind === "app") return showDetails(u.id);
+    go(u.kind === "automation" ? "automations" : "chat");
   };
   const folder = (f: FolderAccess) => {
     const own = f.used_by.filter((u) => u.kind !== "app");

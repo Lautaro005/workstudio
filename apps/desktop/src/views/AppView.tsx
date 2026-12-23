@@ -1,10 +1,11 @@
-// One app inside WorkStudio. It opens on its details; web apps (brain, Lumina) can also be used in a
-// child webview laid over the content area (or open there directly, if the user checks that).
-// Native apps (OpenCue) open in their own window.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+// One app inside WorkStudio. Web apps (brain, Lumina…) are used right here, in a child webview laid
+// over the content area, with their details one tab away. Native apps (OpenCue) and the ones set to
+// "Desde la app" open in their own window: here they only show their details and state.
+import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, Download, ExternalLink, FolderOpen, Info, Loader2, Maximize2, Play, Plug, RefreshCw, RotateCw, Square, SquareTerminal, Trash2 } from "../components/icons";
 import { call, here, inTauri, isNewer, type AppDef } from "../lib/api";
-import { useStore } from "../lib/store";
+import { hasOwnWindow, opensOutside, useStore } from "../lib/store";
+import { WhereToggle } from "../components/WhereToggle";
 import { appText, useLang, useT } from "../lib/i18n";
 import { CopyLine, Dot, Glyph } from "../components/ui";
 import { openUrl, reveal } from "../lib/open";
@@ -54,7 +55,7 @@ function Embed({ app }: { app: AppDef }) {
 }
 
 function Details({ app, onOpen }: { app: AppDef; onOpen: () => void }) {
-  const { statuses, busy, start, stop, runCommand, updates, go, reloadCatalog, toast, settings, saveSettings } = useStore();
+  const { statuses, busy, openApp, stop, runCommand, updates, go, reloadCatalog, toast, settings } = useStore();
   const t = useT();
   const lang = useLang();
   const text = appText(app, lang);
@@ -63,12 +64,7 @@ function Details({ app, onOpen }: { app: AppDef; onOpen: () => void }) {
   // Only offer an update when the release is newer than what is installed right now.
   const hasUpdate = !!(st?.installed && upd?.available && upd.latest && (!st.version || isNewer(upd.latest, st.version)));
   const b = busy[app.id];
-  const web = app.kind === "web" && !!app.url;
-  const openFirst = (settings?.open_in_app ?? []).includes(app.id);
-  const setOpenFirst = (v: boolean) => {
-    const list = (settings?.open_in_app ?? []).filter((x) => x !== app.id);
-    saveSettings({ open_in_app: v ? [...list, app.id] : list });
-  };
+  const outside = opensOutside(app, settings);
   return (
     <div className="page">
       <div className="card hero-app" style={{ marginBottom: 16 }}>
@@ -92,30 +88,25 @@ function Details({ app, onOpen }: { app: AppDef; onOpen: () => void }) {
             <button className="btn primary lg" onClick={() => runCommand(t("Instalar {name}", { name: app.name }), here(app.install), "~", app.id)}>
               <Download /> {t("Instalar")}
             </button>
-          ) : app.kind === "native" ? (
-            <button className="btn primary lg" onClick={() => start(app.id)}>
-              <ArrowUpRight /> {t("Abrir {name}", { name: app.name })}
+          ) : outside ? (
+            <button className="btn primary lg" onClick={() => openApp(app.id)} disabled={!!b}>
+              {b ? <Loader2 className="spin" /> : <ArrowUpRight />} {t("Abrir {name}", { name: app.name })}
             </button>
           ) : st.running ? (
             <button className="btn primary lg" onClick={onOpen}>
               <ArrowRight /> {t("Abrir")}
             </button>
           ) : (
-            <button className="btn olive lg" onClick={() => start(app.id).then(() => web && onOpen())} disabled={!!b}>
+            <button className="btn olive lg" onClick={() => openApp(app.id).then(onOpen)} disabled={!!b}>
               {b ? <Loader2 className="spin" /> : <Play />} {t("Iniciar")}
             </button>
           )}
           {st?.running && (
             <button className="btn" onClick={() => stop(app.id)}>
-              <Square /> {app.kind === "native" ? t("Cerrar") : t("Detener")}
+              <Square /> {outside ? t("Cerrar") : t("Detener")}
             </button>
           )}
-          {web && st?.installed && (
-            <label className="check">
-              <input type="checkbox" checked={openFirst} onChange={(e) => setOpenFirst(e.target.checked)} />
-              <span>{t("Abrir directo en la app")}</span>
-            </label>
-          )}
+          {st?.installed && hasOwnWindow(app) && <WhereToggle app={app} />}
         </div>
       </div>
 
@@ -226,25 +217,19 @@ function Details({ app, onOpen }: { app: AppDef; onOpen: () => void }) {
 }
 
 export function AppView({ id }: { id: string }) {
-  const { apps, statuses, busy, settings, takeAppIntent } = useStore();
+  const { apps, statuses, busy, settings, detailsOf, showDetails, go } = useStore();
   const t = useT();
   const def = apps.find((a) => a.id === id);
   const st = def ? statuses[def.id] : undefined;
   // Some apps answer somewhere else than the catalog says (llama.cpp on :8080 or at the address set
   // in Settings): the status carries the real address, used for the embedded view and the browser.
   const app = def && st?.url ? { ...def, url: st.url } : def;
-  const wantsApp = () => useStore.getState().appIntent === id || (settings?.open_in_app ?? []).includes(id);
-  const [tab, setTab] = useState<"app" | "info">(() => (wantsApp() ? "app" : "info"));
-  useEffect(() => {
-    setTab(wantsApp() ? "app" : "info");
-  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  // "Abrir" from a card or the details page asks for the app itself.
-  const intent = useStore((s) => s.appIntent);
-  useEffect(() => {
-    if (intent === id && takeAppIntent(id)) setTab("app");
-  }, [intent, id, takeAppIntent]);
+  const outside = !!app && opensOutside(app, settings);
+  // Going to an app opens it; "Detalles" asks for this page by name.
+  const tab = detailsOf === id ? "info" : "app";
+  const setTab = (v: "app" | "info") => (v === "info" ? showDetails(id) : go(`app:${id}`));
   if (!app) return <div className="empty">{t("Esta app ya no está en el catálogo.")}</div>;
-  const canEmbed = app.kind === "web" && !!app.url && !!st?.running;
+  const canEmbed = app.kind === "web" && !!app.url && !!st?.running && !outside;
   if (!canEmbed || tab === "info") {
     return (
       <div className="app-view">

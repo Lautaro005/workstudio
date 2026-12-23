@@ -29,8 +29,8 @@ pub struct Settings {
     pub onboarded: bool,
     /// "system" | "es" | "en"
     pub language: String,
-    /// Apps that open on their own interface instead of the details page.
-    pub open_in_app: Vec<String>,
+    /// Apps opened in their own desktop window instead of inside WorkStudio.
+    pub own_window: Vec<String>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
 }
@@ -53,7 +53,7 @@ impl Default for Settings {
             close_to_tray: true,
             onboarded: false,
             language: "system".into(),
-            open_in_app: Vec::new(),
+            own_window: Vec::new(),
             extra: BTreeMap::new(),
         }
     }

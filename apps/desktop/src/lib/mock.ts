@@ -23,7 +23,7 @@ let settings = {
   close_to_tray: true,
   onboarded: !location.search.includes("bienvenida"),
   language: "system",
-  open_in_app: [] as string[],
+  own_window: ["lumina"] as string[],
   chat_model: "claude:sonnet",
   chat_tools: ["brain"],
 };
@@ -178,6 +178,7 @@ export const mock = {
         return { apps: catalog.apps.map((x) => ({ ...x, builtin: true })), clis: catalog.clis };
       case "get_statuses":
         return statuses;
+      case "app_open_native":
       case "app_start":
         statuses = statuses.map((s) => (s.id === a.id ? { ...s, running: true } : s));
         emit("apps-status", statuses);

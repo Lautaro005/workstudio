@@ -205,6 +205,62 @@ pub fn spawn_detached(id: &str, cmd: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Like `spawn_detached`, but stays for a moment: a command that fails right away (the desktop app is
+/// not installed, a wrong flag) is an error with what it wrote, not silence.
+pub fn spawn_watched(id: &str, cmd: &str, wait: Duration) -> anyhow::Result<()> {
+    let path = crate::paths::logs_dir().join(format!("{id}.log"));
+    let log = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)?;
+    let from = log.metadata().map(|m| m.len()).unwrap_or(0) as usize;
+    #[cfg(windows)]
+    let mut c = {
+        use std::os::windows::process::CommandExt;
+        let mut c = Command::new("powershell.exe");
+        c.args(["-NoProfile", "-NonInteractive", "-Command", cmd])
+            .creation_flags(0x0800_0000);
+        c
+    };
+    #[cfg(not(windows))]
+    let mut c = {
+        use std::os::unix::process::CommandExt;
+        let mut c = Command::new("/bin/sh");
+        // Its own group, and deaf to hangups: closing WorkStudio does not close the app.
+        c.args(["-c", &format!("exec nohup {cmd}")])
+            .process_group(0);
+        c
+    };
+    let mut child = c
+        .stdin(Stdio::null())
+        .stdout(log.try_clone()?)
+        .stderr(log)
+        .spawn()?;
+    let until = std::time::Instant::now() + wait;
+    while std::time::Instant::now() < until {
+        if let Some(st) = child.try_wait()? {
+            if st.success() {
+                return Ok(());
+            }
+            let all = std::fs::read(&path).unwrap_or_default();
+            let new = String::from_utf8_lossy(all.get(from..).unwrap_or_default()).into_owned();
+            let lines: Vec<&str> = new.lines().filter(|l| !l.trim().is_empty()).collect();
+            let tail = lines[lines.len().saturating_sub(4)..].join("\n");
+            anyhow::bail!(if tail.is_empty() {
+                format!("{cmd}: {st}")
+            } else {
+                tail
+            });
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    // Still open: that is the app. Collect it when it ends so it does not stay as a zombie.
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
+
 pub fn has(bin: &str) -> bool {
     !bin.is_empty() && which::which(bin).is_ok()
 }

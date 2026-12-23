@@ -156,7 +156,7 @@ pub fn serve_ports(v: &serde_json::Value) -> Vec<u16> {
 
 // ---------- one Tailscale URL for the whole family ----------
 //
-// brain, Spaces and WorkStudio all publish on Funnel port 443, and only one can hold it. The app
+// brain, Spaces, OpenBlocks, Lumina and WorkStudio publish on Funnel port 443, and only one can hold it. The app
 // that takes it writes `~/.workstudio-family/funnel.json` (`{"owner": "<app>", "at": <ms>}`);
 // every app checks that file from its watchdog and, if another app claimed the Funnel after it
 // did, turns its own URL access off and says so on its card. That way taking the URL in one app
@@ -170,6 +170,7 @@ pub fn app_of_port(port: u16, own: u16) -> Option<&'static str> {
         8770 => Some("brain"),
         47991 => Some("spaces"),
         47890 => Some("openblocks"),
+        47790 => Some("lumina"),
         8771..=8801 => Some("workstudio"),
         _ => None,
     }
@@ -212,7 +213,7 @@ fn proxy_port(target: &str) -> Option<u16> {
 }
 
 /// Who publishes on Funnel port 443 now, from `tailscale serve status --json`: `None` = free,
-/// otherwise the app (`brain`, `spaces`, `workstudio`, `openblocks`), the claim's owner when the
+/// otherwise the app (`brain`, `spaces`, `workstudio`, `openblocks`, `lumina`), the claim's owner when the
 /// port says nothing, or `other`.
 pub fn funnel_holder(v: &serde_json::Value, own: u16, claim: Option<&Claim>) -> Option<String> {
     if !serve_ports(v).contains(&443) {
@@ -714,9 +715,12 @@ pub fn start(takeover: bool) -> anyhow::Result<()> {
     };
     stop_child(tunnel);
     stop_child(server);
-    if takeover && c.mode == "tailscale" {
-        take_funnel()?;
-    }
+    // If the other app doesn't let go, the server still starts and the card says who has the URL.
+    let taken = if takeover && c.mode == "tailscale" {
+        take_funnel()
+    } else {
+        Ok(())
+    };
     let mut st = state().lock().unwrap();
     if !st.watchdog {
         st.watchdog = true;
@@ -727,7 +731,7 @@ pub fn start(takeover: bool) -> anyhow::Result<()> {
     if let Ok(port) = start_server(&mut st, &c) {
         spawn_tunnel(&mut st, &c, port)?;
     }
-    Ok(())
+    taken
 }
 
 /// Claims the Funnel and waits until the app that had it lets go (its watchdog sees the claim).
@@ -1066,9 +1070,24 @@ pub struct Changes {
     pub cf_hostname: Option<String>,
 }
 
+/// Do these two settings give the same tunnel?
+fn same_tunnel(a: &Config, b: &Config) -> bool {
+    let key = |c: &Config| {
+        [
+            c.mode.clone(),
+            c.ngrok_authtoken.clone(),
+            c.ngrok_domain.clone(),
+            c.cf_token.clone(),
+            c.cf_hostname.clone(),
+        ]
+    };
+    key(a) == key(b)
+}
+
 /// Saves settings; if the access is on, it restarts with them.
 pub fn update(ch: Changes) -> anyhow::Result<()> {
     let mut c = load();
+    let before = c.clone();
     if let Some(m) = ch.mode {
         anyhow::ensure!(MODES.contains(&m.as_str()), "unknown mode {m}");
         c.mode = m;
@@ -1089,8 +1108,9 @@ pub fn update(ch: Changes) -> anyhow::Result<()> {
         c.cf_hostname = clean_host(&v);
     }
     save(&c)?;
-    if c.enabled {
-        // read_only is read on every request; everything else needs a new server or tunnel.
+    // read_only is read on every request: restarting for it would cut the tunnel, and a quick one
+    // would come back with another URL. Everything else needs a new server or tunnel.
+    if c.enabled && !same_tunnel(&before, &c) {
         start(false)?;
     }
     Ok(())
@@ -1293,6 +1313,9 @@ mod tests {
             Some("spaces")
         );
         assert_eq!(funnel_holder(&ws, 0, None).as_deref(), Some("other"));
+        for (port, app) in [(47991, "spaces"), (47890, "openblocks"), (47790, "lumina")] {
+            assert_eq!(app_of_port(port, 8771), Some(app));
+        }
         // Another Funnel port doesn't take ours.
         let other_port = serde_json::json!({"TCP": {"8443": {"HTTPS": true}}});
         assert_eq!(funnel_holder(&other_port, 0, None), None);
@@ -1338,6 +1361,16 @@ mod tests {
         assert_eq!(a.len(), 48);
         assert_ne!(a, b);
         assert!(a.chars().all(|c| c.is_ascii_hexdigit()));
+    }
+
+    #[test]
+    fn read_only_keeps_the_tunnel() {
+        let a = Config::default();
+        let mut b = a.clone();
+        b.read_only = !a.read_only;
+        assert!(same_tunnel(&a, &b));
+        b.mode = "quick".into();
+        assert!(!same_tunnel(&a, &b));
     }
 
     #[test]

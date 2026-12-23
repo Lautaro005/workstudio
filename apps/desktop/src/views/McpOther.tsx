@@ -86,7 +86,7 @@ const TEST_CODES: Record<string, string> = {
 };
 
 /** Display name of an app of the family that can hold the Tailscale URL. */
-const APP_NAMES: Record<string, string> = { brain: "brain", spaces: "Spaces", openblocks: "OpenBlocks", workstudio: "WorkStudio" };
+const APP_NAMES: Record<string, string> = { brain: "brain", spaces: "Spaces", openblocks: "OpenBlocks", lumina: "Lumina", workstudio: "WorkStudio" };
 
 function RemotePanel() {
   const t = useT();

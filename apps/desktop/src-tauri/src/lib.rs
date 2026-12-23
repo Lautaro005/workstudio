@@ -123,11 +123,26 @@ async fn app_stop(app: AppHandle, id: String) -> R<()> {
 }
 
 #[tauri::command]
-async fn app_open_native(id: String) -> R<()> {
+async fn app_open_native(app: AppHandle, id: String) -> R<()> {
     let def = find_app(&id)?;
-    tauri::async_runtime::spawn_blocking(move || apps::open_native(&def).map_err(e))
+    // It lives in its own window now: nothing of it stays loaded in here.
+    let _ = embed_close(app.clone(), id);
+    tauri::async_runtime::spawn_blocking(move || open_own_window(&app, &def))
         .await
         .map_err(e)?
+}
+
+/// Opens the app's own window and waits until it shows as running.
+fn open_own_window(app: &AppHandle, def: &catalog::AppDef) -> R<()> {
+    apps::open_native(def).map_err(e)?;
+    for _ in 0..25 {
+        if apps::status(def, false).running {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(400));
+    }
+    state::refresh_statuses(app, false);
+    Ok(())
 }
 
 #[tauri::command]
@@ -969,9 +984,11 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
-    let brain = MenuItem::with_id(h, "nav:app:brain", "brain", true, None::<&str>)?;
-    let lumina = MenuItem::with_id(h, "nav:app:lumina", "Lumina", true, None::<&str>)?;
-    let opencue = MenuItem::with_id(h, "nav:app:opencue", "OpenCue", true, None::<&str>)?;
+    let family = catalog::apps()
+        .into_iter()
+        .filter(|a| a.builtin)
+        .map(|a| MenuItem::with_id(h, format!("nav:app:{}", a.id), &a.name, true, None::<&str>))
+        .collect::<tauri::Result<Vec<_>>>()?;
     let chat_item = MenuItem::with_id(h, "nav:chat", "Chat", true, None::<&str>)?;
     let term = MenuItem::with_id(
         h,
@@ -989,23 +1006,11 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     )?;
     let quit = MenuItem::with_id(h, "quit", settings::tr("Salir", "Quit"), true, None::<&str>)?;
     let sep = || PredefinedMenuItem::separator(h);
-    let menu = Menu::with_items(
-        h,
-        &[
-            &version,
-            &sep()?,
-            &open,
-            &brain,
-            &lumina,
-            &opencue,
-            &chat_item,
-            &term,
-            &sep()?,
-            &upd,
-            &sep()?,
-            &quit,
-        ],
-    )?;
+    let menu = Menu::with_items(h, &[&version, &sep()?, &open])?;
+    for item in &family {
+        menu.append(item)?;
+    }
+    menu.append_items(&[&chat_item, &term, &sep()?, &upd, &sep()?, &quit])?;
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("AI WorkStudio")
         .menu(&menu)
@@ -1020,6 +1025,25 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
                 }
                 _ => {
                     if let Some(route) = id.strip_prefix("nav:") {
+                        // An app that lives in its own window opens there, without WorkStudio.
+                        let own = route
+                            .strip_prefix("app:")
+                            .and_then(|id| find_app(id).ok())
+                            .filter(|d| {
+                                apps::uses_own_window(d) && apps::status(d, false).installed
+                            });
+                        if let Some(def) = own {
+                            let app = app.clone();
+                            tauri::async_runtime::spawn_blocking(move || {
+                                let _ = embed_close(app.clone(), def.id.clone());
+                                if open_own_window(&app, &def).is_err() {
+                                    // Could not open: its page in WorkStudio says what is there.
+                                    show_main(&app);
+                                    let _ = app.emit("navigate", format!("app:{}", def.id));
+                                }
+                            });
+                            return;
+                        }
                         show_main(app);
                         let _ = app.emit("navigate", route.to_string());
                     }

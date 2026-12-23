@@ -88,7 +88,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
 }
 
 function Launcher() {
-  const { apps, statuses, go } = useStore();
+  const { apps, statuses, go, openApp } = useStore();
   const t = useT();
   const pop = usePopover();
   return (
@@ -107,7 +107,7 @@ function Launcher() {
                   className="launcher-item"
                   onClick={() => {
                     pop.setOpen(false);
-                    go(`app:${a.id}`);
+                    openApp(a.id);
                   }}
                 >
                   <Glyph icon={a.icon} color={a.color} />
@@ -225,7 +225,7 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
     }
     for (const a of st.apps) {
       const s = st.statuses[a.id];
-      out.push({ id: `open:${a.id}`, label: t("Abrir {name}", { name: a.name }), icon: <Glyph icon={a.icon} color={a.color} className="xs" />, run: () => st.go(`app:${a.id}`) });
+      out.push({ id: `open:${a.id}`, label: t("Abrir {name}", { name: a.name }), icon: <Glyph icon={a.icon} color={a.color} className="xs" />, run: () => st.openApp(a.id) });
       if (s?.installed && !s.running) out.push({ id: `start:${a.id}`, label: t("Iniciar {name}", { name: a.name }), icon: <Play />, run: () => st.start(a.id) });
       if (s?.running) out.push({ id: `stop:${a.id}`, label: t("Detener {name}", { name: a.name }), icon: <Square />, run: () => st.stop(a.id) });
     }

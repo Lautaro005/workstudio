@@ -34,7 +34,7 @@ ureq = { version = "3", features = ["json"] }
 dirs = "7"
 toml_edit = "0.22"
 anyhow = "1"
-getrandom = "0.3"
+getrandom = "0.4"
 which = "8"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 

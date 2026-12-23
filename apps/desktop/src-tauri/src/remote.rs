@@ -779,6 +779,8 @@ pub fn shutdown() {
 pub fn boot() {
     if load().enabled {
         std::thread::spawn(|| {
+            // The server starts every app's MCP: none of them until the folders are settled.
+            crate::permissions::prime();
             if let Err(e) = start(false) {
                 eprintln!("remote: {e}");
             }

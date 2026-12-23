@@ -85,6 +85,9 @@ install_bundle_mac() { # $1 = folder that contains "AI WorkStudio.app"
   rm -rf "$APP"
   mv "$1/$APP_NAME.app" "$APP"
   xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
+  # macOS remembers folder permissions by the app's signature. Without a valid one it asks again
+  # every time, so an unsigned copy gets a local (ad hoc) one.
+  codesign --verify "$APP" 2>/dev/null || codesign --force --deep --sign - "$APP" 2>/dev/null || true
 }
 
 if [ "$BUILD" = 1 ]; then

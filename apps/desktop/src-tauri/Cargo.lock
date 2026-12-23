@@ -5339,6 +5339,7 @@ dependencies = [
  "dirs",
  "getrandom 0.3.4",
  "mac-notification-sys",
+ "objc2",
  "portable-pty",
  "serde",
  "serde_json",

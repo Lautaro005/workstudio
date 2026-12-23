@@ -230,13 +230,18 @@ fn brain_vault() -> PathBuf {
 
 /// The vault OpenBlocks opened last (`~/.openblocks/settings.json` → `last_vault`).
 pub fn openblocks_vault() -> Option<PathBuf> {
+    let p = openblocks_vault_path()?;
+    (crate::permissions::ensure(&p) && p.is_dir()).then_some(p)
+}
+
+/// Where the vault is according to OpenBlocks' settings, without touching it.
+pub fn openblocks_vault_path() -> Option<PathBuf> {
     let home = std::env::var("OPENBLOCKS_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|_| crate::paths::home().join(".openblocks"));
     let text = std::fs::read_to_string(home.join("settings.json")).ok()?;
     let v: serde_json::Value = serde_json::from_str(&text).ok()?;
-    let p = PathBuf::from(v.get("last_vault")?.as_str()?);
-    p.is_dir().then_some(p)
+    Some(PathBuf::from(v.get("last_vault")?.as_str()?))
 }
 
 /// OpenBlocks' second-brain skills, adapted from Ben AI's "AI Second Brain Guide": they are written to
@@ -349,8 +354,10 @@ fn list_fresh(folder: Option<&str>) -> Vec<Skill> {
     scan_flat(&bv.join("skills"), "brain", &mut out);
     if let Some(f) = folder.filter(|f| !f.is_empty()) {
         let f = crate::paths::expand_path(f);
-        scan(&f.join(".claude").join("skills"), "folder", &mut out);
-        scan(&f.join(".workstudio").join("skills"), "folder", &mut out);
+        if crate::permissions::ensure_picked(&f) {
+            scan(&f.join(".claude").join("skills"), "folder", &mut out);
+            scan(&f.join(".workstudio").join("skills"), "folder", &mut out);
+        }
     }
     // Same-named skills of different tools stay (they live under different titles); order by title.
     out.sort_by_key(|s| group_rank(&s.group));

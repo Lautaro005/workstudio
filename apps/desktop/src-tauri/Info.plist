@@ -16,5 +16,7 @@
   <string>AI WorkStudio reads the working folder you pick for a chat or project when it is on an external drive.</string>
   <key>NSNetworkVolumesUsageDescription</key>
   <string>AI WorkStudio reads the working folder you pick for a chat or project when it is on a network drive.</string>
+  <key>NSFileProviderDomainUsageDescription</key>
+  <string>AI WorkStudio reads the working folder you pick for a chat or project when it is in iCloud Drive or another cloud folder.</string>
 </dict>
 </plist>

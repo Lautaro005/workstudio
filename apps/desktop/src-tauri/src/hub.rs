@@ -521,6 +521,8 @@ pub fn serve(args: &[String]) {
 // ---------- HTTP (URL access) ----------
 
 const MAX_BODY: usize = 4 * 1024 * 1024;
+/// The whole request (headers, chunk sizes and body): anyone can reach this before the token check.
+const MAX_REQUEST: u64 = MAX_BODY as u64 + 256 * 1024;
 
 struct Request {
     method: String,
@@ -531,7 +533,7 @@ struct Request {
 
 fn read_request(stream: &mut std::net::TcpStream) -> Option<Request> {
     use std::io::Read;
-    let mut r = BufReader::new(stream.try_clone().ok()?);
+    let mut r = BufReader::new(stream.try_clone().ok()?.take(MAX_REQUEST));
     let mut line = String::new();
     r.read_line(&mut line).ok()?;
     let mut parts = line.split_whitespace();
@@ -569,7 +571,7 @@ fn read_request(stream: &mut std::net::TcpStream) -> Option<Request> {
                 let _ = r.read_line(&mut end);
                 break;
             }
-            if body.len() + n > MAX_BODY {
+            if n > MAX_BODY - body.len() {
                 return None;
             }
             let mut chunk = vec![0; n];
@@ -651,7 +653,9 @@ fn authorized(req: &Request, token: &str) -> bool {
             if let Some(b) = req
                 .headers
                 .get("authorization")
-                .and_then(|v| v.strip_prefix("Bearer "))
+                .and_then(|v| v.split_once(' '))
+                .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
+                .map(|(_, b)| b)
             {
                 return same(b.trim(), token);
             }

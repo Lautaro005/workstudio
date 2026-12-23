@@ -201,6 +201,8 @@ pub fn start_watcher(app: AppHandle) {
         let mut brain_last: i64 = -1;
         let mut lumina_recording: Option<bool> = None;
         let mut first = true;
+        // One question for the folders they keep their things in, before any of them starts.
+        crate::permissions::prime();
         // Start the apps the user wants running with WorkStudio.
         for id in crate::settings::load().autostart {
             if let Some(a) = crate::catalog::get(&id) {

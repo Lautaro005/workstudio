@@ -29,14 +29,14 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   const unread = notes.filter((n) => !n.read).length;
   const avail = updates.filter((u) => u.available).length;
   const answering = Object.keys(chatLive).length;
-  const item = (key: string, badge?: number, soft?: boolean) => {
+  const item = (key: string, badge?: number) => {
     const R = ROUTES[key];
     const I = R.icon;
     return (
-      <button key={key} className={`nav-item ${route === key ? "active" : ""}`} onClick={() => go(key)} title={t(R.label)}>
+      <button key={key} className={`nav-item ${route === key ? "active" : ""}`} aria-current={route === key ? "page" : undefined} onClick={() => go(key)} title={t(R.label)}>
         <I />
         <span className="nav-label">{t(R.label)}</span>
-        {badge ? <span className={`nav-badge ${soft ? "soft" : ""}`}>{badge}</span> : null}
+        {badge ? <span className="nav-badge">{badge}</span> : null}
       </button>
     );
   };
@@ -47,25 +47,23 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
       <div className="brand">
         <Logo />
         <div className="brand-text">
-          <div className="brand-name">
-            AI <em>Work</em>Studio
-          </div>
-          <div className="brand-sub">{t("Tu estudio local de IA")}</div>
+          <div className="brand-name">WorkStudio</div>
         </div>
       </div>
       <nav className="nav">
         {item("home")}
         {item("apps")}
-        {item("chat", answering, true)}
+        {item("chat", answering)}
         {item("automations")}
-        {item("terminals", panes.length, true)}
+        {item("terminals", panes.length)}
         {item("mcp")}
         <div className="nav-section">{t("Tus apps")}</div>
         {apps.map((a) => {
           const st = statuses[a.id];
           const state = busy[a.id] ? "busy" : st?.running ? "on" : st?.installed ? "idle" : "off";
+          const word = busy[a.id] ? t("Cambiando…") : st?.running ? t("Corriendo") : st?.installed ? t("Detenido") : t("No instalado");
           return (
-            <button key={a.id} className={`nav-item nav-app ${route === `app:${a.id}` ? "active" : ""}`} onClick={() => go(`app:${a.id}`)} title={a.name}>
+            <button key={a.id} className={`nav-item nav-app ${route === `app:${a.id}` ? "active" : ""}`} aria-current={route === `app:${a.id}` ? "page" : undefined} onClick={() => go(`app:${a.id}`)} title={`${a.name}: ${word}`} aria-label={`${a.name}, ${word}`}>
               <Glyph icon={a.icon} color={a.color} />
               <span className="nav-label">{a.name}</span>
               <Dot state={state as "on"} />
@@ -78,10 +76,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
         {item("settings")}
       </nav>
       <div className="me">
-        <div className="avatar" title={name}>
-          {name.slice(0, 1).toUpperCase()}
-        </div>
-        <div className="me-text">
+        <div className="me-text" title={name}>
           <b className="ellipsis">{name}</b>
         </div>
         <button className="icon-btn sm me-toggle" onClick={onToggle} title={collapsed ? t("Expandir") : t("Contraer")} aria-label={collapsed ? t("Expandir") : t("Contraer")}>
@@ -93,12 +88,12 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
 }
 
 function Launcher() {
-  const { apps, statuses, go } = useStore();
+  const { apps, statuses, go, openApp } = useStore();
   const t = useT();
   const pop = usePopover();
   return (
     <div ref={pop.ref}>
-      <button className={`icon-btn ${pop.open ? "on" : ""}`} onClick={() => pop.setOpen(!pop.open)} title="Apps">
+      <button className={`icon-btn ${pop.open ? "on" : ""}`} onClick={() => pop.setOpen(!pop.open)} title="Apps" aria-label={t("Abrir una app")} aria-expanded={pop.open}>
         <Grid3x3 />
       </button>
       {pop.open && (
@@ -112,11 +107,11 @@ function Launcher() {
                   className="launcher-item"
                   onClick={() => {
                     pop.setOpen(false);
-                    go(`app:${a.id}`);
+                    openApp(a.id);
                   }}
                 >
                   <Glyph icon={a.icon} color={a.color} />
-                  {st?.running && <span className="dot on" />}
+                  {st?.running && <Dot state="on" />}
                   {a.name}
                 </button>
               );
@@ -159,7 +154,7 @@ function Inbox() {
   const list = [...notes].sort((a, b) => b.ts - a.ts).slice(0, 30);
   return (
     <div ref={pop.ref}>
-      <button className={`icon-btn ${pop.open ? "on" : ""}`} onClick={() => pop.setOpen(!pop.open)} title={t("Notificaciones")}>
+      <button className={`icon-btn ${pop.open ? "on" : ""}`} onClick={() => pop.setOpen(!pop.open)} title={t("Notificaciones")} aria-label={t("Notificaciones")} aria-expanded={pop.open}>
         <Bell />
         {unread > 0 && <span className="pip">{unread > 9 ? "9+" : unread}</span>}
       </button>
@@ -197,7 +192,7 @@ function Inbox() {
             <button className="btn sm ghost" style={{ flex: 1 }} onClick={() => (pop.setOpen(false), openAction("activity"))}>
               {t("Ver toda la actividad")}
             </button>
-            <button className="btn sm ghost" onClick={() => call("notes_clear")} title={t("Borrar todas")}>
+            <button className="btn sm ghost" onClick={() => call("notes_clear")} title={t("Borrar todas")} aria-label={t("Borrar todas")}>
               <Trash2 />
             </button>
           </div>
@@ -230,7 +225,7 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
     }
     for (const a of st.apps) {
       const s = st.statuses[a.id];
-      out.push({ id: `open:${a.id}`, label: t("Abrir {name}", { name: a.name }), icon: <Glyph icon={a.icon} color={a.color} className="xs" />, run: () => st.go(`app:${a.id}`) });
+      out.push({ id: `open:${a.id}`, label: t("Abrir {name}", { name: a.name }), icon: <Glyph icon={a.icon} color={a.color} className="xs" />, run: () => st.openApp(a.id) });
       if (s?.installed && !s.running) out.push({ id: `start:${a.id}`, label: t("Iniciar {name}", { name: a.name }), icon: <Play />, run: () => st.start(a.id) });
       if (s?.running) out.push({ id: `stop:${a.id}`, label: t("Detener {name}", { name: a.name }), icon: <Square />, run: () => st.stop(a.id) });
     }
@@ -301,18 +296,14 @@ export function Topbar({ onPalette }: { onPalette: () => void }) {
   const mac = navigator.userAgent.includes("Mac");
   return (
     <header className="topbar" data-tauri-drag-region>
-      <div className="crumb" data-tauri-drag-region>
-        <span className="muted" data-tauri-drag-region>
-          WorkStudio
-        </span>
-        <span className="sep">/</span>
-        <span data-tauri-drag-region>{title}</span>
-      </div>
       <button className="search-pill" onClick={onPalette}>
-        <Search /> {t("Buscar o ejecutar…")} <kbd>{mac ? "⌘" : "Ctrl"} K</kbd>
+        <Search /> <span>{t("Buscar o ejecutar…")}</span> <kbd>{mac ? "⌘" : "Ctrl"} K</kbd>
       </button>
+      {/* The page already has its own title, except in the views that fill the window. */}
+      <span className="spacer" data-tauri-drag-region />
+      {(route === "chat" || route === "terminals") && <span className="where" data-tauri-drag-region>{title}</span>}
       {avail > 0 && (
-        <button className="update-pill" onClick={() => go("updates")}>
+        <button className="btn" onClick={() => go("updates")}>
           <ArrowUpCircle /> {avail === 1 ? t("1 actualización") : t("{n} actualizaciones", { n: avail })}
         </button>
       )}

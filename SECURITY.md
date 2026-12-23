@@ -8,7 +8,7 @@ reports are taken seriously and handled privately.
 
 | Version | Supported |
 |---|---|
-| Latest release (`0.1.x`, currently 0.1.13) | ✅ |
+| Latest release (`0.1.x`, currently 0.1.14) | ✅ |
 | Older | ❌ — please update first (WorkStudio updates itself) |
 
 ## Reporting a vulnerability

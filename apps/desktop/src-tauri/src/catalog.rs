@@ -81,6 +81,8 @@ pub struct AppDef {
     pub process: String,
     pub version: Option<VersionSrc>,
     pub start: Cmds,
+    /// Opens the app's own desktop window ("web" apps that also ship one). `start` only runs the server.
+    pub open: Cmds,
     pub stop: Option<StopDef>,
     pub install: Cmds,
     pub update: Cmds,

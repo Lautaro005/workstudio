@@ -4,13 +4,16 @@ import { call, type ChatModel, type LlMcpInfo, type LlStatus, type Skill } from 
 import { GroupedSkills, SearchInput, useSkillSearch } from "../components/skills";
 import { allModels, CUSTOM_PROVIDERS } from "../lib/chatModels";
 import { useStore } from "../lib/store";
+import { WhereToggle } from "../components/WhereToggle";
 import { CopyLine, Glyph, Switch } from "../components/ui";
 import { reveal, openUrl } from "../lib/open";
 import { useT } from "../lib/i18n";
+import { Permissions } from "./Permissions";
 
 const SECTIONS = [
   ["general", "General"],
   ["notifications", "Notificaciones"],
+  ["permissions", "Permisos"],
   ["apps", "Apps"],
   ["chat", "Chat"],
   ["models", "Modelos"],
@@ -372,47 +375,37 @@ function AppsSettings() {
   if (!settings) return null;
   const s = settings;
   const web = apps.filter((a) => a.kind === "web");
-  const openIn = s.open_in_app ?? [];
-  const toggle = (list: string[], id: string, on: boolean) => (on ? [...list.filter((x) => x !== id), id] : list.filter((x) => x !== id));
-  return (
-    <section className="card app-prefs">
-      <div className="app-prefs-head">
-        <span />
-        <span title={t("Arranca su servidor en segundo plano al abrir WorkStudio.")}>
-          <b>{t("Iniciar con WorkStudio")}</b>
-          <small>{t("En segundo plano, al abrir")}</small>
-        </span>
-        <span title={t("Si está apagado, al entrar ves los detalles primero.")}>
-          <b>{t("Abrir directo en la app")}</b>
-          <small>{t("Sin pasar por los detalles")}</small>
-        </span>
+  const auto = (id: string, on: boolean) => [...s.autostart.filter((x) => x !== id), ...(on ? [id] : [])];
+  const state = (id: string) => (statuses[id]?.running ? t("Corriendo") : statuses[id]?.installed ? t("Instalado, detenido") : t("No instalado"));
+  const row = (a: (typeof apps)[number], control: React.ReactNode) => (
+    <div key={a.id} className="app-prefs-row">
+      <Glyph icon={a.icon} color={a.color} className="xs" />
+      <div className="app-prefs-name">
+        <b>{a.name}</b>
+        <small>{state(a.id)}</small>
       </div>
-      {web.length === 0 && <div className="empty small">{t("No hay apps con servidor propio en el catálogo.")}</div>}
-      {web.map((a) => {
-        const st = statuses[a.id];
-        return (
-          <div key={a.id} className="app-prefs-row">
-            <div className="app-prefs-name">
-              <Glyph icon={a.icon} color={a.color} className="xs" />
-              <div>
-                <b>{a.name}</b>
-                <small>{st?.running ? t("Corriendo") : st?.installed ? t("Instalado, detenido") : t("No instalado")}</small>
-              </div>
-            </div>
-            <Switch
-              on={s.autostart.includes(a.id)}
-              onChange={(v) => saveSettings({ autostart: toggle(s.autostart, a.id, v) })}
-              label={t("Iniciar {name} con WorkStudio", { name: a.name })}
-            />
-            <Switch
-              on={openIn.includes(a.id)}
-              onChange={(v) => saveSettings({ open_in_app: toggle(openIn, a.id, v) })}
-              label={t("Abrir {name} directo en la app", { name: a.name })}
-            />
+      {control}
+    </div>
+  );
+  return (
+    <>
+      <section className="card">
+        <div className="set-head">
+          <h2 className="set-title">{t("Dónde se abre cada app")}</h2>
+          <p className="set-lead">{t("Desde WorkStudio, la app se usa acá adentro. Desde la app, se abre en su propia ventana y acá solo ves si está activa.")}</p>
+        </div>
+        {apps.map((a) => row(a, <WhereToggle app={a} />))}
+      </section>
+      {web.length > 0 && (
+        <section className="card">
+          <div className="set-head">
+            <h2 className="set-title">{t("Iniciar con WorkStudio")}</h2>
+            <p className="set-lead">{t("Arranca su servidor en segundo plano al abrir WorkStudio.")}</p>
           </div>
-        );
-      })}
-    </section>
+          {web.map((a) => row(a, <Switch on={s.autostart.includes(a.id)} onChange={(v) => saveSettings({ autostart: auto(a.id, v) })} label={t("Iniciar {name} con WorkStudio", { name: a.name })} />))}
+        </section>
+      )}
+    </>
   );
 }
 
@@ -433,7 +426,7 @@ export function Settings() {
       <div className="settings">
         <nav className="settings-nav">
           {SECTIONS.map(([k, l]) => (
-            <button key={k} className={`nav-item ${sec === k ? "active" : ""}`} onClick={() => setSec(k)}>
+            <button key={k} className={`nav-item ${sec === k ? "active" : ""}`} aria-current={sec === k ? "true" : undefined} onClick={() => setSec(k)}>
               {t(l)}
             </button>
           ))}
@@ -459,7 +452,7 @@ export function Settings() {
                   ))}
                 </div>
               </Row>
-              <Row title="Tema" sub="Claro (tierra), oscuro (carbón) o el del sistema.">
+              <Row title="Tema" sub="Claro, oscuro o el de tu sistema.">
                 <div className="seg">
                   {(
                     [
@@ -496,6 +489,7 @@ export function Settings() {
               </Row>
             </section>
           )}
+          {sec === "permissions" && <Permissions />}
           {sec === "apps" && <AppsSettings />}
           {sec === "chat" && <ChatSettings />}
           {sec === "models" && <ModelsSettings />}

@@ -3,39 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Privacidad — AI WorkStudio</title>
-<meta name="title-es" content="Privacidad — AI WorkStudio">
-<meta name="title-en" content="Privacy policy — AI WorkStudio">
+<title>Privacidad en AI WorkStudio</title>
+<meta name="title-es" content="Privacidad en AI WorkStudio">
+<meta name="title-en" content="Privacy in AI WorkStudio">
 <meta name="description" content="Qué guarda AI WorkStudio, con quién se conecta y qué no hace con tus datos.">
+<meta name="theme-color" content="#ebebe9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131312" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=JetBrains+Mono:wght@400;600&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
+<link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
 
-<nav class="top">
+<a class="skip" href="#contenido"><span data-l="es">Ir al contenido</span><span data-l="en">Skip to content</span></a>
+<nav class="top" aria-label="WorkStudio">
   <div class="wrap">
-    <a class="brand" href="./"><img src="assets/logo.svg" alt="">AI WorkStudio</a>
+    <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="30" height="30">WorkStudio</a>
     <div class="links">
       <a href="./#apps">Apps</a>
       <a href="./#mcp">MCP</a>
       <a href="docs.html">Docs</a>
       <a href="https://github.com/Lautaro005/workstudio">GitHub</a>
-      <span class="lang" role="group" aria-label="Idioma / Language"><button data-set-lang="es">ES</button><button data-set-lang="en">EN</button></span>
-      <a class="btn sm primary" href="./#instalar"><span data-l="es">Instalar</span><span data-l="en">Install</span></a>
+      <span class="lang" role="group" aria-label="Idioma / Language"><button type="button" data-set-lang="es" aria-label="Español">ES</button><button type="button" data-set-lang="en" aria-label="English">EN</button></span>
+      <a class="btn primary" href="./#instalar"><span data-l="es">Instalar</span><span data-l="en">Install</span></a>
     </div>
   </div>
 </nav>
 
 <div class="wrap narrow page-head">
-  <div class="kicker"><span data-l="es">Privacidad</span><span data-l="en">Privacy</span></div>
   <h1><span data-l="es">Política de privacidad</span><span data-l="en">Privacy policy</span></h1>
   <p class="sub"><span data-l="es">Última actualización: 29 de octubre de 2026</span><span data-l="en">Last updated: October 29, 2026</span></p>
 </div>
-<div class="wrap narrow" style="padding-bottom:96px">
+<div class="wrap narrow" id="texto">
 <article class="prose">
 <div data-l="es">
 <p><b>Corto:</b> AI WorkStudio no tiene cuentas, no tiene servidores propios y no junta datos sobre vos. Todo lo que guarda queda en tu compu.</p>
@@ -56,7 +56,7 @@
 <h2>Clientes MCP</h2>
 <p>Cuando conectás un cliente MCP, WorkStudio edita su archivo de configuración en tu compu y guarda una copia <code>.bak-workstudio</code> antes. No manda nada afuera.</p>
 <h2>Este sitio</h2>
-<p>Este sitio está en GitHub Pages. No usa cookies ni analítica. Guarda tu idioma elegido en el almacenamiento de tu navegador. Carga las fuentes desde Google Fonts y consulta la última versión en la API de GitHub; esos servicios ven tu IP.</p>
+<p>Este sitio está en GitHub Pages. No usa cookies ni analítica. Guarda tu idioma elegido en el almacenamiento de tu navegador. Consulta la última versión en la API de GitHub, que ve tu IP. Las fuentes están en el mismo sitio.</p>
 <h2>Cambios y contacto</h2>
 <p>Si esta política cambia, se actualiza esta página y la fecha de arriba. Para cualquier duda, abrí un <a href="https://github.com/Lautaro005/workstudio/issues">issue en GitHub</a>.</p>
 </div>
@@ -79,7 +79,7 @@
 <h2>MCP clients</h2>
 <p>When you connect an MCP client, WorkStudio edits its config file on your computer and keeps a <code>.bak-workstudio</code> copy first. Nothing is sent out.</p>
 <h2>This website</h2>
-<p>This site is hosted on GitHub Pages. It uses no cookies or analytics. It stores your chosen language in your browser's storage. It loads fonts from Google Fonts and checks the latest version on GitHub's API; those services see your IP.</p>
+<p>This site is hosted on GitHub Pages. It uses no cookies or analytics. It stores your chosen language in your browser's storage. It checks the latest version on GitHub's API, which sees your IP. The fonts are hosted on the site itself.</p>
 <h2>Changes and contact</h2>
 <p>If this policy changes, this page and the date above are updated. For any question, open an <a href="https://github.com/Lautaro005/workstudio/issues">issue on GitHub</a>.</p>
 </div>
@@ -89,12 +89,12 @@
 <footer>
   <div class="wrap">
     <div class="grid">
-      <div><a class="brand" href="./"><img src="assets/logo.svg" alt="">AI WorkStudio</a><p style="margin-top:12px;max-width:260px"><span data-l="es">Tus IAs locales en un solo estudio.</span><span data-l="en">Your local AI apps in one studio.</span></p></div>
-      <div><h5><span data-l="es">Producto</span><span data-l="en">Product</span></h5><ul><li><a href="docs.html">Docs</a></li><li><a href="changelog.html">Changelog</a></li><li><a href="https://github.com/Lautaro005/workstudio/releases"><span data-l="es">Descargas</span><span data-l="en">Downloads</span></a></li><li><a href="llms.txt">llms.txt</a></li></ul></div>
-      <div><h5><span data-l="es">La familia</span><span data-l="en">The family</span></h5><ul><li><a href="https://lautaro005.github.io/brain/">brain</a></li><li><a href="https://lautaro005.github.io/opencue/">OpenCue</a></li><li><a href="https://lautaro005.github.io/lumina/">Lumina</a></li><li><a href="https://lautaro005.github.io/openblocks/">OpenBlocks</a></li></ul></div>
-      <div><h5><span data-l="es">Proyecto</span><span data-l="en">Project</span></h5><ul><li><a href="https://github.com/Lautaro005/workstudio">GitHub</a></li><li><a href="privacy.html"><span data-l="es">Privacidad</span><span data-l="en">Privacy policy</span></a></li><li><a href="https://github.com/Lautaro005/workstudio/blob/main/LICENSE"><span data-l="es">Licencia</span><span data-l="en">License</span></a></li></ul></div>
+      <div><a class="brand" href="./"><img src="assets/logo.svg" alt="" width="30" height="30">WorkStudio</a><p><span data-l="es">Todas tus IAs, enchufadas.</span><span data-l="en">All your AIs, plugged in.</span></p></div>
+      <div><h2><span data-l="es">Producto</span><span data-l="en">Product</span></h2><ul><li><a href="docs.html">Docs</a></li><li><a href="changelog.html"><span data-l="es">Novedades</span><span data-l="en">Changelog</span></a></li><li><a href="https://github.com/Lautaro005/workstudio/releases"><span data-l="es">Descargas</span><span data-l="en">Downloads</span></a></li><li><a href="llms.txt">llms.txt</a></li></ul></div>
+      <div><h2><span data-l="es">La familia</span><span data-l="en">The family</span></h2><ul><li><a href="https://lautaro005.github.io/brain/">brain</a></li><li><a href="https://lautaro005.github.io/opencue/">OpenCue</a></li><li><a href="https://lautaro005.github.io/lumina/">Lumina</a></li><li><a href="https://lautaro005.github.io/openblocks/">OpenBlocks</a></li><li><a href="https://lautaro005.github.io/Spaces/">Spaces</a></li></ul></div>
+      <div><h2><span data-l="es">Proyecto</span><span data-l="en">Project</span></h2><ul><li><a href="https://github.com/Lautaro005/workstudio">GitHub</a></li><li><a href="privacy.html"><span data-l="es">Privacidad</span><span data-l="en">Privacy policy</span></a></li><li><a href="https://github.com/Lautaro005/workstudio/blob/main/LICENSE"><span data-l="es">Licencia</span><span data-l="en">License</span></a></li></ul></div>
     </div>
-    <div class="legal"><span>© 2026 Lautaro Silva · Apache-2.0 + Commons Clause</span><span class="lang" role="group" aria-label="Idioma / Language"><button data-set-lang="es">Español</button><button data-set-lang="en">English</button></span></div>
+    <div class="legal"><span>Apache-2.0 + Commons Clause</span></div>
   </div>
 </footer>
 

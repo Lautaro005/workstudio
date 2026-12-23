@@ -30,27 +30,27 @@ function wire() {
 }
 
 const THEME: ITheme = {
-  background: "#1c1917",
-  foreground: "#ede6da",
-  cursor: "#e2652e",
-  cursorAccent: "#1c1917",
-  selectionBackground: "#5a3a2a",
-  black: "#2a2521",
-  red: "#e2652e",
-  green: "#9cbf64",
-  yellow: "#e3a92f",
-  blue: "#8fa9c7",
-  magenta: "#c79bb4",
-  cyan: "#8fbcae",
-  white: "#d8cfc2",
-  brightBlack: "#6f675f",
-  brightRed: "#f08657",
-  brightGreen: "#b5d189",
-  brightYellow: "#f0c868",
-  brightBlue: "#aec3db",
-  brightMagenta: "#dbb6ca",
-  brightCyan: "#acd3c6",
-  brightWhite: "#faf7f2",
+  background: "#131312",
+  foreground: "#f2f2ef",
+  cursor: "#f04e14",
+  cursorAccent: "#111111",
+  selectionBackground: "#4a4a47",
+  black: "#2a2a28",
+  red: "#ff7a6e",
+  green: "#4cc48b",
+  yellow: "#ffd21f",
+  blue: "#7aa5ff",
+  magenta: "#f78cc1",
+  cyan: "#74cfd0",
+  white: "#cfcfca",
+  brightBlack: "#8a8a88",
+  brightRed: "#ff9d94",
+  brightGreen: "#7ddcae",
+  brightYellow: "#ffe066",
+  brightBlue: "#a6c3ff",
+  brightMagenta: "#fbb3d7",
+  brightCyan: "#a3e2e3",
+  brightWhite: "#ffffff",
 };
 
 function TerminalPane({ pane, active, onFocus, maximized, onMax, hidden }: { pane: Pane; active: boolean; onFocus: () => void; maximized: boolean; onMax: () => void; hidden: boolean }) {
@@ -218,7 +218,7 @@ function NewMenu({ onPick, cli }: { onPick: (p: string) => void; cli: Record<str
                         {ok(p.bin) ? t(p.hint) : t("No instalado")}
                       </span>
                     </span>
-                    {p.mcp !== "none" && <Plug size={13} style={{ marginLeft: "auto", color: "var(--olive)" }} />}
+                    {p.mcp !== "none" && <Plug size={13} style={{ marginLeft: "auto" }} />}
                   </button>
                 );
               })}
@@ -263,7 +263,7 @@ function CliDrawer({ onClose, statuses, reload, loading }: { onClose: () => void
                 <b style={{ fontSize: 13.5 }}>{c.name}</b>
                 <div className="tiny muted mono">
                   {s?.installed ? `${c.bin} ${s.version ?? ""}` : t("no instalado")}
-                  {u?.available && u.latest && <span style={{ color: "var(--clay)", fontWeight: 700 }}> → {u.latest}</span>}
+                  {u?.available && u.latest && <span style={{ color: "var(--ink)", fontWeight: 700 }}> → {u.latest}</span>}
                 </div>
               </div>
               {busy[`run:${c.id}`] ? (
@@ -369,8 +369,8 @@ export function Terminals({ visible }: { visible: boolean }) {
       {panes.length === 0 ? (
         <div className="term-empty">
           <div style={{ textAlign: "center" }}>
-            <h2 className="display" style={{ fontSize: 28, fontWeight: 540 }}>
-              {t("Hasta seis terminales, una pantalla.")}
+            <h2 className="display" style={{ fontSize: 30 }}>
+              {t("Hasta seis terminales en una pantalla")}
             </h2>
             <p className="muted" style={{ margin: "8px auto 24px", maxWidth: 520 }}>
               {t("Los agentes arrancan en ~/.workstudio/workspace con el servidor MCP de WorkStudio ya cargado: brain, Lumina y OpenCue en uno.")}

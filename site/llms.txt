@@ -1,6 +1,6 @@
 # AI WorkStudio
 
-> AI WorkStudio is a free, open-source desktop app (macOS, Windows, Linux) that brings local AI apps — brain, Lumina, OpenCue, OpenBlocks and any app you add — into one place: their status, notifications and updates, one shared MCP server for your agents, a chat over the models you already have (with your OpenBlocks vault as a second brain), automations and up to six terminals. Everything runs locally; it has no accounts and no servers of its own.
+> AI WorkStudio is a free, open-source desktop app (macOS, Windows, Linux) that brings local AI apps (brain, Lumina, OpenCue, OpenBlocks and any app you add) into one place: their status, notifications and updates, one shared MCP server for your agents, a chat over the models you already have (with your OpenBlocks vault as a second brain), automations and up to six terminals. Everything runs locally; it has no accounts and no servers of its own.
 
 Key facts:
 
@@ -8,12 +8,13 @@ Key facts:
 - Install on Windows (PowerShell): `irm https://raw.githubusercontent.com/Lautaro005/workstudio/main/install.ps1 | iex`.
 - Commands: `workstudio` (open), `workstudio update`, `workstudio uninstall`, `workstudio mcp [--only brain,lumina,openblocks,web]`.
 - One MCP server, `workstudio`, carries every app's tools named `<app>__<tool>` (for example `brain__search_knowledge`, `lumina__get_meeting`, `openblocks__search_pages`), plus `web__search` and `web__fetch`. It connects in one click to Claude Code, Claude Desktop, Codex, Cursor, Gemini CLI and Windsurf, keeping a `.bak-workstudio` backup.
-- Chat (like Claude's): projects with instructions, knowledge files and a working folder (read-only or editing), file and photo attachments, skills (SKILL.md) from every tool — WorkStudio, OpenBlocks, Claude Code and its plugins, Codex, Gemini, OpenCue, brain — listed under titles and searched with /, artifacts in a side panel (documents, code, HTML, SVG), @mentions to hand a message to an OpenCue agent, brain / Lumina / OpenBlocks / web pills, edit and regenerate. Tools used show as plain text, with no background.
+- Chat (like Claude's): projects with instructions, knowledge files and a working folder (read-only or editing), file and photo attachments, skills (SKILL.md) from every tool: WorkStudio, OpenBlocks, Claude Code and its plugins, Codex, Gemini, OpenCue, brain — listed under titles and searched with /, artifacts in a side panel (documents, code, HTML, SVG), @mentions to hand a message to an OpenCue agent, brain / Lumina / OpenBlocks / web pills, edit and regenerate. Tools used show as plain text, with no background.
 - Second brain (0.1.4): with the OpenBlocks pill the model reads the vault's `AGENTS` routing map first, saves insights instead of raw data, keeps the folder structure fixed and follows a "business first" rule (Ben AI's method). Built-in skills: `/second-brain-setup`, `/second-brain-operator`, `/second-brain-optimizer`.
 - Automations (0.1.4): prompts that run on a schedule (daily, chosen weekdays, every N minutes, or by hand) as a new chat, with the model, pills, skills, project and folder you pick; stored in `~/.workstudio/automations.json`; they run while WorkStudio is open.
 - Chat models: Claude Code (Opus/Sonnet/Haiku latest and versions such as Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.1), Codex (the account's models plus known GPT versions, with a "latest" per family), Gemini CLI, any Ollama model, llama.cpp models (llama-server, with load / unload / download / delete in Settings → Models) and OpenCue agents.
 - Speech to text (0.1.5): a microphone button in the chat dictates with the system's speech recognition (Web Speech API; Apple's dictation on macOS). Every list of skills has a search box, and Settings → Chat lists skills by origin with a click to turn each one off or on.
 - llama.cpp with the family's tools (0.1.6): when WorkStudio starts `llama-server` (local, router mode) it passes `--mcp-servers-config ~/.workstudio/mcp/llamacpp.json` with the MCP servers of brain, Lumina, OpenBlocks and OpenCue, so Llama Chat can use them. Web tools only reach public addresses; `~/.workstudio` is private (0700/0600); releases are tagged automatically when the version changes on main.
+- 0.1.14: new design (Home is a patch bay: each app plugs into the shared MCP server). Settings → Apps has one toggle per app: open it inside WorkStudio or in its own window. Settings → Permissions shows what WorkStudio and its AIs can touch on the computer.
 - Chat 0.1.13: file locations in answers show as pills (click to copy), and every chat can be shared as Markdown (for another AI) or PDF (through the print dialog). Notifications carry the logo of the app they come from.
 - Chat 0.1.9: the real context of local models (what llama.cpp or Ollama loaded them with), tools and project files that shrink to fit, and a context ring that shows used / total and when autocompact runs, also for Claude Code, Codex and Gemini.
 - Chat 0.1.8: one-row composer (+ menu with files, folder, skills, agents and tool switches), autocompact for Ollama and llama.cpp with a context ring, artifacts with SEARCH/REPLACE patches, problem detection and Ask to fix it, PDF download, and Chat → Artifacts with every artifact of every chat.
@@ -31,7 +32,7 @@ Key facts:
 
 ## The family
 
-- [brain](https://lautaro005.github.io/brain/): one local memory (MCP server) for all your AIs — profile, memories, notes, skills, hybrid search, graph, Fact check.
+- [brain](https://lautaro005.github.io/brain/): one local memory (MCP server) for all your AIs: profile, memories, notes, skills, hybrid search, graph, Fact check.
 - [Lumina](https://lautaro005.github.io/lumina/): meeting and class notes that write themselves, with local transcription.
 - [OpenCue](https://lautaro005.github.io/opencue/): personal agents with a face, memory, email, their own computer and automations.
 - [OpenBlocks](https://lautaro005.github.io/openblocks/): block notes on your own folder of Markdown (Notion + Obsidian), with agents that read and edit your pages. In WorkStudio it is the chat's second brain.

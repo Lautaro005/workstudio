@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { CircleAlert, CircleCheck, Info, Download, Brain, Bot, NotebookPen } from "./components/icons";
+import { CircleAlert, CircleCheck, Info, Download } from "./components/icons";
 import { Palette, ROUTE_ORDER, Sidebar, Topbar } from "./components/Shell";
+import { MiniBay } from "./components/Bay";
 import { Dot, Glyph, Modal } from "./components/ui";
-import { here } from "./lib/api";
+import { here, inTauri } from "./lib/api";
 import { useStore } from "./lib/store";
 import { appText, resolveLang, translate, useLang, useT } from "./lib/i18n";
 import { Home } from "./views/Home";
@@ -41,27 +42,17 @@ function Welcome() {
     <Modal open={open} onClose={done} className="welcome-modal">
       <div className="welcome">
         <div className="welcome-art">
-          <div className="tiles">
-            <span>
-              <Brain />
-            </span>
-            <span>
-              <Bot />
-            </span>
-            <span>
-              <NotebookPen />
-            </span>
-          </div>
+          <MiniBay />
           <div>
             <h2>
-              {t("Tus IAs locales,")} <em>{t("en un solo estudio.")}</em>
+              {t("Todas tus IAs, enchufadas")}
             </h2>
             <p>{t("brain recuerda, Lumina escucha, OpenCue trabaja. WorkStudio las junta: estado, avisos, actualizaciones, MCP compartido, chat y terminales.")}</p>
           </div>
         </div>
         <div className="welcome-body">
           <div className="row">
-            <h3 className="display" style={{ fontSize: 22, fontWeight: 560 }}>
+            <h3 className="display" style={{ fontSize: 24 }}>
               {t("Empecemos")}
             </h3>
             <span className="spacer" />
@@ -112,10 +103,23 @@ function Welcome() {
   );
 }
 
+/** Under this width the full sidebar leaves no room for the page. */
+function useNarrow() {
+  const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 720px)").matches);
+  useEffect(() => {
+    const m = matchMedia("(max-width: 720px)");
+    const on = () => setNarrow(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return narrow;
+}
+
 export default function App() {
   const { ready, route, init, settings } = useStore();
   const [palette, setPalette] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => {
+  const narrow = useNarrow();
+  const [wanted, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem("ws-collapsed") === "1";
     } catch {
@@ -189,8 +193,9 @@ export default function App() {
   else if (route === "settings") view = <Settings />;
   const full = route.startsWith("app:") || route === "terminals" || route === "chat";
 
+  const collapsed = wanted || narrow;
   return (
-    <div className={`shell ${collapsed ? "collapsed" : ""}`}>
+    <div className={`shell ${collapsed ? "collapsed" : ""} ${inTauri && navigator.userAgent.includes("Mac") ? "mac" : ""}`}>
       <Sidebar collapsed={collapsed} onToggle={toggle} />
       <main className="main">
         <Topbar onPalette={() => setPalette(true)} />

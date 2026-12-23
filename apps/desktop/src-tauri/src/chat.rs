@@ -190,6 +190,9 @@ pub struct ChatSummary {
     pub updated: u64,
     pub model: String,
     pub project: String,
+    /// Working folder and what it may do there (Settings → Permissions).
+    pub folder: String,
+    pub mode: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -253,6 +256,8 @@ pub fn list() -> Vec<ChatSummary> {
                     updated: c.updated,
                     model: c.model,
                     project: c.project,
+                    folder: c.folder,
+                    mode: c.mode,
                 })
                 .collect()
         })
@@ -288,6 +293,26 @@ pub fn update(
     }
     save(&c);
     Ok(c)
+}
+
+/// What this chat may do in its folder: "read", "edit" or "" to take the folder away.
+pub fn set_folder_mode(id: &str, mode: &str) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        !is_running(id),
+        crate::settings::tr(
+            "Esperá a que termine la respuesta de ese chat",
+            "Wait for that chat's answer to finish"
+        )
+    );
+    let mut c = load(id).ok_or_else(|| anyhow::anyhow!("No encontré el chat"))?;
+    if mode.is_empty() {
+        c.folder.clear();
+        c.mode = "read".into();
+    } else {
+        c.mode = mode.into();
+    }
+    save(&c);
+    Ok(())
 }
 
 // ---------- models ----------
@@ -2241,6 +2266,18 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
     } else {
         o.folder.clone()
     };
+    if !c.folder.is_empty() {
+        let dir = crate::paths::expand_path(&c.folder);
+        anyhow::ensure!(
+            crate::permissions::ensure_picked(&dir) || !dir.exists(),
+            "{} {}",
+            crate::settings::tr(
+                "macOS no deja leer esta carpeta. Dale acceso en Ajustes → Permisos:",
+                "macOS doesn't let WorkStudio read this folder. Give it access in Settings → Permissions:"
+            ),
+            c.folder
+        );
+    }
     c.mode = if o.mode.is_empty() {
         project
             .as_ref()

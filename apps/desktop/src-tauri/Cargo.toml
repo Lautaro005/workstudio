@@ -1,6 +1,6 @@
 [package]
 name = "workstudio"
-version = "0.1.13"
+version = "0.1.14"
 description = "AI WorkStudio — one workspace for brain, OpenCue, Lumina and the apps that come next"
 authors = ["Lautaro Silva"]
 license-file = "../../../LICENSE"
@@ -41,6 +41,8 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 # System notifications with each app's logo (both already come with tauri-plugin-notification).
 [target.'cfg(target_os = "macos")'.dependencies]
 mac-notification-sys = "0.6"
+# Microphone and speech recognition status (Settings → Permissions). Already comes with Tauri.
+objc2 = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 tauri-winrt-notification = "0.8"

@@ -10,6 +10,7 @@ mod mcp;
 mod net;
 mod notices;
 mod paths;
+mod permissions;
 mod projects;
 mod prompt;
 mod pty;
@@ -122,11 +123,26 @@ async fn app_stop(app: AppHandle, id: String) -> R<()> {
 }
 
 #[tauri::command]
-async fn app_open_native(id: String) -> R<()> {
+async fn app_open_native(app: AppHandle, id: String) -> R<()> {
     let def = find_app(&id)?;
-    tauri::async_runtime::spawn_blocking(move || apps::open_native(&def).map_err(e))
+    // It lives in its own window now: nothing of it stays loaded in here.
+    let _ = embed_close(app.clone(), id);
+    tauri::async_runtime::spawn_blocking(move || open_own_window(&app, &def))
         .await
         .map_err(e)?
+}
+
+/// Opens the app's own window and waits until it shows as running.
+fn open_own_window(app: &AppHandle, def: &catalog::AppDef) -> R<()> {
+    apps::open_native(def).map_err(e)?;
+    for _ in 0..25 {
+        if apps::status(def, false).running {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(400));
+    }
+    state::refresh_statuses(app, false);
+    Ok(())
 }
 
 #[tauri::command]
@@ -523,7 +539,8 @@ fn chat_delete(id: String) {
     chat::delete(&id);
 }
 
-#[tauri::command]
+/// Off the main thread: a working folder on the Desktop can wait for the system's permission.
+#[tauri::command(async)]
 fn chat_send(app: AppHandle, opts: chat::SendOpts) -> R<String> {
     chat::send(app, opts).map_err(e)
 }
@@ -607,7 +624,8 @@ fn project_remove_file(id: String, name: String) -> R<projects::Project> {
     projects::remove_file(&id, &name).map_err(e)
 }
 
-#[tauri::command]
+/// Off the main thread, like `chat_send`: the OpenBlocks vault can be in a protected folder.
+#[tauri::command(async)]
 fn skills_list(folder: Option<String>, all: Option<bool>) -> Vec<skills::Skill> {
     if all.unwrap_or(false) {
         // Settings → Skills (and its reload button) always reads the disk.
@@ -907,6 +925,29 @@ struct AppInfo {
     shell: String,
 }
 
+#[tauri::command(async)]
+fn permissions_list() -> permissions::Report {
+    permissions::report()
+}
+
+/// "Give access": waits for the system's dialog.
+#[tauri::command(async)]
+fn permissions_request(id: String) -> R<String> {
+    permissions::request(&id).map_err(e)
+}
+
+/// Opens the page of System Settings where a permission is changed.
+#[tauri::command]
+fn permissions_open_settings(id: String) -> R<()> {
+    let url = permissions::settings_url(&id).ok_or("unknown permission")?;
+    tauri_plugin_opener::open_url(url, None::<&str>).map_err(e)
+}
+
+#[tauri::command]
+fn permissions_folder_mode(kind: String, id: String, mode: String) -> R<()> {
+    permissions::set_folder_mode(&kind, &id, &mode).map_err(e)
+}
+
 #[tauri::command]
 fn app_info() -> AppInfo {
     AppInfo {
@@ -943,9 +984,11 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
-    let brain = MenuItem::with_id(h, "nav:app:brain", "brain", true, None::<&str>)?;
-    let lumina = MenuItem::with_id(h, "nav:app:lumina", "Lumina", true, None::<&str>)?;
-    let opencue = MenuItem::with_id(h, "nav:app:opencue", "OpenCue", true, None::<&str>)?;
+    let family = catalog::apps()
+        .into_iter()
+        .filter(|a| a.builtin)
+        .map(|a| MenuItem::with_id(h, format!("nav:app:{}", a.id), &a.name, true, None::<&str>))
+        .collect::<tauri::Result<Vec<_>>>()?;
     let chat_item = MenuItem::with_id(h, "nav:chat", "Chat", true, None::<&str>)?;
     let term = MenuItem::with_id(
         h,
@@ -963,23 +1006,11 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     )?;
     let quit = MenuItem::with_id(h, "quit", settings::tr("Salir", "Quit"), true, None::<&str>)?;
     let sep = || PredefinedMenuItem::separator(h);
-    let menu = Menu::with_items(
-        h,
-        &[
-            &version,
-            &sep()?,
-            &open,
-            &brain,
-            &lumina,
-            &opencue,
-            &chat_item,
-            &term,
-            &sep()?,
-            &upd,
-            &sep()?,
-            &quit,
-        ],
-    )?;
+    let menu = Menu::with_items(h, &[&version, &sep()?, &open])?;
+    for item in &family {
+        menu.append(item)?;
+    }
+    menu.append_items(&[&chat_item, &term, &sep()?, &upd, &sep()?, &quit])?;
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("AI WorkStudio")
         .menu(&menu)
@@ -994,6 +1025,25 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
                 }
                 _ => {
                     if let Some(route) = id.strip_prefix("nav:") {
+                        // An app that lives in its own window opens there, without WorkStudio.
+                        let own = route
+                            .strip_prefix("app:")
+                            .and_then(|id| find_app(id).ok())
+                            .filter(|d| {
+                                apps::uses_own_window(d) && apps::status(d, false).installed
+                            });
+                        if let Some(def) = own {
+                            let app = app.clone();
+                            tauri::async_runtime::spawn_blocking(move || {
+                                let _ = embed_close(app.clone(), def.id.clone());
+                                if open_own_window(&app, &def).is_err() {
+                                    // Could not open: its page in WorkStudio says what is there.
+                                    show_main(&app);
+                                    let _ = app.emit("navigate", format!("app:{}", def.id));
+                                }
+                            });
+                            return;
+                        }
                         show_main(app);
                         let _ = app.emit("navigate", route.to_string());
                     }
@@ -1027,6 +1077,8 @@ pub fn serve_mcp(args: &[String]) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     paths::harden_ws_dir();
+    // Whatever WorkStudio starts inherits this folder: never the one it was opened from.
+    let _ = std::env::set_current_dir(paths::home());
     shellenv::load_login_path();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -1137,6 +1189,10 @@ pub fn run() {
             settings_get,
             settings_set,
             app_info,
+            permissions_list,
+            permissions_request,
+            permissions_open_settings,
+            permissions_folder_mode,
         ])
         .build(tauri::generate_context!())
         .expect("error while building AI WorkStudio")

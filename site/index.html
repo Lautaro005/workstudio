@@ -3,213 +3,188 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI WorkStudio — tus IAs locales en un solo estudio</title>
-<meta name="title-es" content="AI WorkStudio — tus IAs locales en un solo estudio">
-<meta name="title-en" content="AI WorkStudio — your local AI apps in one studio">
-<meta name="description" content="AI WorkStudio junta brain, OpenCue, Lumina, OpenBlocks y las apps que vengan en un solo lugar: estado, avisos, actualizaciones, un servidor MCP compartido, un chat con second brain y automatizaciones, y hasta seis terminales. macOS, Windows y Linux.">
+<title>AI WorkStudio: todas tus IAs locales, enchufadas</title>
+<meta name="title-es" content="AI WorkStudio: todas tus IAs locales, enchufadas">
+<meta name="title-en" content="AI WorkStudio: all your local AIs, plugged in">
+<meta name="description" content="AI WorkStudio junta brain, OpenCue, Lumina, OpenBlocks, Spaces y las apps que vengan en un solo lugar: estado, avisos, actualizaciones, un servidor MCP compartido, un chat con second brain y automatizaciones, y hasta seis terminales. macOS, Windows y Linux.">
 <meta property="og:title" content="AI WorkStudio">
-<meta property="og:description" content="Your local AI apps in one studio: apps, one shared MCP server, chat, notifications, updates and six terminals.">
+<meta property="og:description" content="All your AIs, plugged in: your local AI apps, one shared MCP server, chat, automations, updates and six terminals.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#ebebe9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131312" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=JetBrains+Mono:wght@400;600&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
+<link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
 
-<nav class="top">
+<a class="skip" href="#contenido"><span data-l="es">Ir al contenido</span><span data-l="en">Skip to content</span></a>
+<nav class="top" aria-label="WorkStudio">
   <div class="wrap">
-    <a class="brand" href="./"><img src="assets/logo.svg" alt="">AI WorkStudio</a>
+    <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="30" height="30">WorkStudio</a>
     <div class="links">
       <a href="#apps">Apps</a>
       <a href="#mcp">MCP</a>
       <a href="docs.html">Docs</a>
       <a href="https://github.com/Lautaro005/workstudio">GitHub</a>
-      <span class="lang" role="group" aria-label="Idioma / Language"><button data-set-lang="es">ES</button><button data-set-lang="en">EN</button></span>
-      <a class="btn sm primary" href="#instalar"><span data-l="es">Instalar</span><span data-l="en">Install</span></a>
+      <span class="lang" role="group" aria-label="Idioma / Language"><button type="button" data-set-lang="es" aria-label="Español">ES</button><button type="button" data-set-lang="en" aria-label="English">EN</button></span>
+      <a class="btn primary" href="#instalar"><span data-l="es">Instalar</span><span data-l="en">Install</span></a>
     </div>
   </div>
 </nav>
 
-<header class="hero">
+<header class="hero" id="contenido">
   <div class="wrap">
-    <span class="eyebrow"><i></i> <span data-l="es">Local · macOS · Windows · Linux</span><span data-l="en">Local · macOS · Windows · Linux</span></span>
-    <h1><span data-l="es">Tus IAs locales,<br><em>en un solo estudio.</em></span><span data-l="en">Your local AI apps,<br><em>in one studio.</em></span></h1>
-    <p class="lede"><span data-l="es">brain recuerda, Lumina escucha, OpenCue trabaja, OpenBlocks anota. WorkStudio las junta en un lugar, con sus avisos, sus actualizaciones y un solo servidor MCP para tus agentes.</span><span data-l="en">brain remembers, Lumina listens, OpenCue works, OpenBlocks takes notes. WorkStudio brings them together in one place, with their notifications, their updates and a single MCP server for your agents.</span></p>
-    <div class="install" data-install>
-      <div class="tabs">
-        <button data-os="unix" class="on">macOS / Linux</button>
-        <button data-os="win">Windows</button>
-        <label><input type="checkbox" data-all> <span data-l="es">con las 3 apps</span><span data-l="en">with the 3 apps</span></label>
+    <h1><span data-l="es">Todas tus IAs, enchufadas</span><span data-l="en">All your AIs, plugged in</span></h1>
+    <div class="hero-side">
+      <p class="lede"><span data-l="es">Junta tus apps de IA locales y les da a todos tus agentes una sola conexión.</span><span data-l="en">It brings your local AI apps together and gives all your agents a single connection.</span></p>
+      <div class="install" data-install>
+      <div class="cmd"><code data-cmd tabindex="0"></code><button type="button" data-copy>Copiar</button></div>
+      <div class="opts">
+        <span class="seg" role="group" aria-label="Sistema / System"><button type="button" data-os="unix">macOS / Linux</button><button type="button" data-os="win">Windows</button></span>
+        <label><input type="checkbox" data-all> <span data-l="es">con las 5 apps</span><span data-l="en">with the 5 apps</span></label>
       </div>
-      <div class="cmd"><span class="p">$</span><code data-cmd></code><button data-copy>Copiar</button></div>
-      <small data-note></small>
+      <p class="hint" data-note></p>
     </div>
-    <div class="hero-meta">
-      <a href="https://github.com/Lautaro005/workstudio/releases/latest" data-download><span data-l="es">Descargar instalador</span><span data-l="en">Download installer</span></a>
-      <span data-version><span data-l="es">Código abierto</span><span data-l="en">Open source</span></span>
-    </div>
-
-    <div class="mock reveal" aria-hidden="true">
-      <div class="side">
-        <div class="lights"><span></span><span></span><span></span></div>
-        <div class="it on"><span class="sq" style="background:var(--clay)"></span><span data-l="es">Inicio</span><span data-l="en">Home</span></div>
-        <div class="it"><span class="sq"></span>Chat</div>
-        <div class="it"><span class="sq"></span><span data-l="es">Automatizaciones</span><span data-l="en">Automations</span></div>
-        <div class="it"><span class="sq"></span><span data-l="es">Terminales</span><span data-l="en">Terminals</span></div>
-        <div class="it"><span class="sq"></span>MCP</div>
-        <div class="sec"><span data-l="es">Tus apps</span><span data-l="en">Your apps</span></div>
-        <div class="it"><img class="mono" src="assets/brands/brain.png" alt="">brain<span class="dot"></span></div>
-        <div class="it"><img src="assets/brands/opencue.svg" alt="">OpenCue<span class="dot" style="background:var(--ink-3)"></span></div>
-        <div class="it"><img src="assets/brands/lumina.svg" alt="">Lumina<span class="dot"></span></div>
-        <div class="it"><img src="assets/brands/openblocks.svg" alt="">OpenBlocks<span class="dot"></span></div>
-        <div class="it"><img src="assets/brands/spaces.svg" alt="">Spaces<span class="dot" style="background:var(--ink-3)"></span></div>
-      </div>
-      <div class="body">
-        <div>
-          <div class="date" data-today></div>
-          <div class="hi"><span data-l="es">Buenas tardes.</span><span data-l="en">Good afternoon.</span></div>
-        </div>
-        <div class="cards">
-          <div class="c"><div class="top"><span class="g" style="background:none"><img class="mono" src="assets/brands/brain.png" alt=""></span><h4>brain</h4></div><div class="st"><i></i><span data-l="es">Corriendo</span><span data-l="en">Running</span></div><div class="bar"></div></div>
-          <div class="c"><div class="top"><span class="g" style="background:none"><img src="assets/brands/opencue.svg" alt=""></span><h4>OpenCue</h4></div><div class="st"><i style="background:var(--ink-3)"></i><span data-l="es">Detenido</span><span data-l="en">Stopped</span></div><div class="bar" style="background:var(--line)"></div></div>
-          <div class="c"><div class="top"><span class="g" style="background:none"><img src="assets/brands/lumina.svg" alt=""></span><h4>Lumina</h4></div><div class="st"><i></i><span data-l="es">Corriendo</span><span data-l="en">Running</span></div><div class="bar"></div></div>
-        </div>
-        <div class="term"><span class="c1">❯</span> <span data-l="es">¿qué decidimos en la reunión de ayer?</span><span data-l="en">what did we decide in yesterday's meeting?</span><br><span class="m">● workstudio · lumina__get_meeting</span><br><span class="caret"></span></div>
-      </div>
     </div>
   </div>
 </header>
 
-<div class="logos">
+<section class="board" id="mcp">
   <div class="wrap">
-    <p><span data-l="es">Con los modelos y las herramientas que ya usás</span><span data-l="en">With the models and tools you already use</span></p>
-    <div class="logo-row">
-      <span><img class="mono" src="assets/brands/anthropic.png" alt="">Claude</span>
-      <span><img class="mono" src="assets/brands/openai.png" alt="">OpenAI</span>
-      <span><img class="mono" src="assets/brands/gemini.png" alt="">Gemini</span>
-      <span><img class="mono" src="assets/brands/grok.png" alt="">Grok</span>
-      <span><img class="mono" src="assets/brands/ollama.png" alt="">Ollama</span>
-      <span><img class="mono" src="assets/brands/lmstudio.png" alt="">LM Studio</span>
-      <span><img src="assets/brands/llamacpp.svg" alt="">llama.cpp</span>
-      <span><img class="mono" src="assets/brands/openrouter.svg" alt="">OpenRouter</span>
-      <span><img class="mono" src="assets/brands/muse.png" alt="">Muse</span>
-      <span><img class="mono" src="assets/brands/cheaperinference.png" alt="">Cheaper Inference</span>
+    <svg class="cables" aria-hidden="true"></svg>
+    <ul class="plates">
+      <li class="plate"><img src="assets/brands/brain.png" alt="" width="36" height="36"><b>brain</b><button type="button" class="jack" data-app="brain" aria-pressed="true" aria-label="brain"><i></i></button></li>
+      <li class="plate"><img src="assets/brands/opencue.svg" alt="" width="36" height="36"><b>OpenCue</b><button type="button" class="jack" data-app="opencue" aria-pressed="true" aria-label="OpenCue"><i></i></button></li>
+      <li class="plate"><img src="assets/brands/lumina.svg" alt="" width="36" height="36"><b>Lumina</b><button type="button" class="jack" data-app="lumina" aria-pressed="true" aria-label="Lumina"><i></i></button></li>
+      <li class="plate"><img src="assets/brands/openblocks.svg" alt="" width="36" height="36"><b>OpenBlocks</b><button type="button" class="jack" data-app="openblocks" aria-pressed="true" aria-label="OpenBlocks"><i></i></button></li>
+      <li class="plate"><img src="assets/brands/spaces.svg" alt="" width="36" height="36"><b>Spaces</b><button type="button" class="jack" data-app="spaces" aria-pressed="true" aria-label="Spaces"><i></i></button></li>
+    </ul>
+    <div class="block">
+      <div class="jacks" aria-hidden="true"><span class="jack" data-in="brain"><i></i></span><span class="jack" data-in="opencue"><i></i></span><span class="jack" data-in="lumina"><i></i></span><span class="jack" data-in="openblocks"><i></i></span><span class="jack" data-in="spaces"><i></i></span></div>
+      <h2><span data-l="es">Un solo servidor MCP</span><span data-l="en">A single MCP server</span></h2>
+      <p><span data-l="es">WorkStudio junta las herramientas de tus apps en <code>workstudio</code> y lo conecta a cada agente con un clic. Antes guarda una copia de su configuración.</span><span data-l="en">WorkStudio merges your apps’ tools into <code>workstudio</code> and connects it to each agent in one click. It keeps a copy of its config first.</span></p>
+      <ul class="tools"><li data-tool="brain">brain__*</li><li data-tool="opencue">opencue__*</li><li data-tool="lumina">lumina__*</li><li data-tool="openblocks">openblocks__*</li><li data-tool="spaces">spaces__*</li></ul>
+      <p class="count" data-count aria-live="polite"></p>
+      <div class="jacks" aria-hidden="true"><span class="jack" data-out><i></i></span><span class="jack" data-out><i></i></span><span class="jack" data-out><i></i></span><span class="jack" data-out><i></i></span><span class="jack" data-out><i></i></span><span class="jack" data-out><i></i></span></div>
     </div>
+    <ul class="agents">
+      <li class="agent"><span class="jack" data-agent><i></i></span><b>Claude Code</b></li>
+      <li class="agent"><span class="jack" data-agent><i></i></span><b>Claude Desktop</b></li>
+      <li class="agent"><span class="jack" data-agent><i></i></span><b>Codex</b></li>
+      <li class="agent"><span class="jack" data-agent><i></i></span><b>Gemini CLI</b></li>
+      <li class="agent"><span class="jack" data-agent><i></i></span><b>Cursor</b></li>
+      <li class="agent"><span class="jack" data-agent><i></i></span><b>Windsurf</b></li>
+    </ul>
   </div>
-</div>
+</section>
 
 <section id="apps">
   <div class="wrap">
-    <div class="kicker reveal"><span data-l="es">La familia</span><span data-l="en">The family</span></div>
-    <h2 class="reveal"><span data-l="es">Cuatro apps que se hablan.</span><span data-l="en">Four apps that talk to each other.</span></h2>
-    <p class="sub reveal"><span data-l="es">Cada una sigue siendo independiente. WorkStudio las encuentra, las arranca y las conecta.</span><span data-l="en">Each one stays independent. WorkStudio finds them, starts them and connects them.</span></p>
-    <div class="family">
-      <article class="app reveal">
-        <div class="icon"><img class="mono" src="assets/brands/brain.png" alt=""></div>
+    <h2><span data-l="es">Cinco apps que se hablan</span><span data-l="en">Five apps that talk to each other</span></h2>
+    <p class="sub"><span data-l="es">Cada una funciona por su cuenta. WorkStudio las encuentra, las arranca y las conecta.</span><span data-l="en">Each one works on its own. WorkStudio finds them, starts them and connects them.</span></p>
+    <ul class="family">
+      <li class="brain">
+        <span class="swatch"><img src="assets/brands/brain.png" alt="" width="56" height="56" loading="lazy"></span>
         <h3>brain</h3>
-        <div class="tag"><span data-l="es">Una sola memoria para todas tus IAs</span><span data-l="en">One memory for all your AIs</span></div>
-        <p><span data-l="es">Tu perfil, memorias, notas y skills en un servidor MCP local, con búsqueda híbrida y grafo.</span><span data-l="en">Your profile, memories, notes and skills in a local MCP server, with hybrid search and a graph.</span></p>
-        <a class="more" href="https://lautaro005.github.io/brain/"><span data-l="es">Conocer brain →</span><span data-l="en">Meet brain →</span></a>
-      </article>
-      <article class="app reveal">
-        <div class="icon"><img src="assets/brands/opencue.svg" alt=""></div>
+        <div><p class="tag"><span data-l="es">Una sola memoria para todas tus IAs</span><span data-l="en">One memory for all your AIs</span></p><p><span data-l="es">Tu perfil, memorias, notas y skills en un servidor MCP local, con búsqueda híbrida y grafo.</span><span data-l="en">Your profile, memories, notes and skills in a local MCP server, with hybrid search and a graph.</span></p></div>
+        <a href="https://lautaro005.github.io/brain/"><span data-l="es">Conocer brain</span><span data-l="en">Meet brain</span></a>
+      </li>
+      <li class="opencue">
+        <span class="swatch"><img src="assets/brands/opencue.svg" alt="" width="56" height="56" loading="lazy"></span>
         <h3>OpenCue</h3>
-        <div class="tag"><span data-l="es">Agentes con cara y computadora</span><span data-l="en">Agents with a face and a computer</span></div>
-        <p><span data-l="es">Agentes personales con memoria, email, computadora propia, automatizaciones y voz local.</span><span data-l="en">Personal agents with memory, email, their own computer, automations and local voice.</span></p>
-        <a class="more" href="https://lautaro005.github.io/opencue/"><span data-l="es">Conocer OpenCue →</span><span data-l="en">Meet OpenCue →</span></a>
-      </article>
-      <article class="app reveal">
-        <div class="icon"><img src="assets/brands/lumina.svg" alt=""></div>
+        <div><p class="tag"><span data-l="es">Agentes con cara y computadora</span><span data-l="en">Agents with a face and a computer</span></p><p><span data-l="es">Agentes personales con memoria, email, computadora propia, automatizaciones y voz local.</span><span data-l="en">Personal agents with memory, email, their own computer, automations and local voice.</span></p></div>
+        <a href="https://lautaro005.github.io/opencue/"><span data-l="es">Conocer OpenCue</span><span data-l="en">Meet OpenCue</span></a>
+      </li>
+      <li class="lumina">
+        <span class="swatch"><img src="assets/brands/lumina.svg" alt="" width="56" height="56" loading="lazy"></span>
         <h3>Lumina</h3>
-        <div class="tag"><span data-l="es">Notas que se escriben solas</span><span data-l="en">Notes that write themselves</span></div>
-        <p><span data-l="es">Escucha reuniones y clases, transcribe en tu compu y arma notas completas con resumen.</span><span data-l="en">Listens to meetings and classes, transcribes on your computer and writes full notes with a summary.</span></p>
-        <a class="more" href="https://lautaro005.github.io/lumina/"><span data-l="es">Conocer Lumina →</span><span data-l="en">Meet Lumina →</span></a>
-      </article>
-      <article class="app reveal">
-        <div class="icon"><img src="assets/brands/openblocks.svg" alt=""></div>
+        <div><p class="tag"><span data-l="es">Notas que se escriben solas</span><span data-l="en">Notes that write themselves</span></p><p><span data-l="es">Escucha reuniones y clases, transcribe en tu compu y arma notas completas con resumen.</span><span data-l="en">Listens to meetings and classes, transcribes on your computer and writes full notes with a summary.</span></p></div>
+        <a href="https://lautaro005.github.io/lumina/"><span data-l="es">Conocer Lumina</span><span data-l="en">Meet Lumina</span></a>
+      </li>
+      <li class="openblocks">
+        <span class="swatch"><img src="assets/brands/openblocks.svg" alt="" width="56" height="56" loading="lazy"></span>
         <h3>OpenBlocks</h3>
-        <div class="tag"><span data-l="es">Notas en bloques, en tu carpeta</span><span data-l="en">Block notes, in your own folder</span></div>
-        <p><span data-l="es">Escribe como Notion y guarda como Obsidian. En WorkStudio es el second brain de tu chat: la IA lee tu vault y guarda lo que importa.</span><span data-l="en">Writes like Notion, saves like Obsidian. In WorkStudio it is your chat's second brain: the AI reads your vault and saves what matters.</span></p>
-        <a class="more" href="https://lautaro005.github.io/openblocks/"><span data-l="es">Conocer OpenBlocks →</span><span data-l="en">Meet OpenBlocks →</span></a>
-      </article>
-      <article class="app reveal">
-        <div class="icon"><img src="assets/brands/spaces.svg" alt=""></div>
+        <div><p class="tag"><span data-l="es">Notas en bloques, en tu carpeta</span><span data-l="en">Block notes, in your own folder</span></p><p><span data-l="es">Escribe como Notion y guarda como Obsidian. En WorkStudio es el second brain de tu chat: la IA lee tu vault y guarda lo que importa.</span><span data-l="en">Writes like Notion, saves like Obsidian. In WorkStudio it is your chat's second brain: the AI reads your vault and saves what matters.</span></p></div>
+        <a href="https://lautaro005.github.io/openblocks/"><span data-l="es">Conocer OpenBlocks</span><span data-l="en">Meet OpenBlocks</span></a>
+      </li>
+      <li class="spaces">
+        <span class="swatch"><img src="assets/brands/spaces.svg" alt="" width="56" height="56" loading="lazy"></span>
         <h3>Spaces</h3>
-        <div class="tag"><span data-l="es">Mini apps que hace tu IA</span><span data-l="en">Mini apps your AI builds</span></div>
-        <p><span data-l="es">Como Hugging Face Spaces, pero en tu compu: la IA crea, prueba y usa mini apps por MCP, y vos las abrís como cualquier app.</span><span data-l="en">Like Hugging Face Spaces, but on your computer: the AI creates, tests and uses mini apps over MCP, and you open them like any app.</span></p>
-        <a class="more" href="https://lautaro005.github.io/Spaces/"><span data-l="es">Conocer Spaces →</span><span data-l="en">Meet Spaces →</span></a>
-      </article>
-    </div>
-    <p class="next reveal"><span data-l="es"><b>Y las que vengan.</b> Cualquier app local se suma con unas líneas en <code class="i">~/.workstudio/apps.json</code>. <a href="docs.html#sumar-apps">Cómo</a></span><span data-l="en"><b>And whatever comes next.</b> Any local app joins with a few lines in <code class="i">~/.workstudio/apps.json</code>. <a href="docs.html#sumar-apps">How</a></span></p>
+        <div><p class="tag"><span data-l="es">Mini apps que hace tu IA</span><span data-l="en">Mini apps your AI builds</span></p><p><span data-l="es">Como Hugging Face Spaces, pero en tu compu: la IA crea, prueba y usa mini apps por MCP, y vos las abrís como cualquier app.</span><span data-l="en">Like Hugging Face Spaces, but on your computer: the AI creates, tests and uses mini apps over MCP, and you open them like any app.</span></p></div>
+        <a href="https://lautaro005.github.io/Spaces/"><span data-l="es">Conocer Spaces</span><span data-l="en">Meet Spaces</span></a>
+      </li>
+    </ul>
+    <p class="next"><span data-l="es">Cualquier otra app local se suma con unas líneas en <code>~/.workstudio/apps.json</code>. <a href="docs.html#sumar-apps">Cómo sumar una app</a></span><span data-l="en">Any other local app joins with a few lines in <code>~/.workstudio/apps.json</code>. <a href="docs.html#sumar-apps">How to add an app</a></span></p>
   </div>
 </section>
 
-<section style="padding-top:0">
+<section class="tour">
   <div class="wrap">
-    <div class="kicker reveal"><span data-l="es">Qué hace</span><span data-l="en">What it does</span></div>
-    <h2 class="reveal"><span data-l="es">Un escritorio para tu <em>stack de IA</em>.</span><span data-l="en">A desktop for your <em>AI stack</em>.</span></h2>
-    <div class="feat">
-      <div class="reveal"><span class="n">01</span><h4><span data-l="es">Todo en una ventana</span><span data-l="en">Everything in one window</span></h4><p><span data-l="es">El estado de cada app, sus avisos y sus versiones. brain y Lumina se pueden usar adentro.</span><span data-l="en">Every app's status, notifications and versions. brain and Lumina can be used inside.</span></p></div>
-      <div class="reveal"><span class="n">02</span><h4>Chat</h4><p><span data-l="es">Hablá con Claude, Codex, Gemini, un modelo de Ollama o de llama.cpp o un agente de OpenCue, con brain, Lumina y tu vault de OpenBlocks a mano. Dictás con el micrófono del sistema. Las skills de Claude Code, Codex, Gemini, OpenCue y brain aparecen con títulos y se buscan con /.</span><span data-l="en">Talk to Claude, Codex, Gemini, an Ollama or llama.cpp model or an OpenCue agent, with brain, Lumina and your OpenBlocks vault at hand. Dictate with the system microphone. The skills of Claude Code, Codex, Gemini, OpenCue and brain show up under titles and are searched with /.</span></p></div>
-      <div class="reveal"><span class="n">03</span><h4><span data-l="es">Second brain</span><span data-l="en">Second brain</span></h4><p><span data-l="es">Tu vault de OpenBlocks como carpeta de contexto: la IA lee primero el mapa AGENTS, guarda insights y no datos crudos. Método de Ben AI, con sus tres skills incluidas.</span><span data-l="en">Your OpenBlocks vault as a context folder: the AI reads the AGENTS map first and saves insights, not raw data. Ben AI's method, with its three skills included.</span></p></div>
-      <div class="reveal"><span class="n">04</span><h4><span data-l="es">Automatizaciones</span><span data-l="en">Automations</span></h4><p><span data-l="es">Prompts que corren solos cada día, cada semana o cada tanto, con el modelo y las skills que elijas. Cada corrida queda como un chat.</span><span data-l="en">Prompts that run by themselves every day, every week or every so often, with the model and skills you pick. Every run is saved as a chat.</span></p></div>
-      <div class="reveal"><span class="n">05</span><h4><span data-l="es">Seis terminales</span><span data-l="en">Six terminals</span></h4><p><span data-l="es">Claude Code, Codex, Gemini o Cursor arrancan con tus herramientas ya cargadas.</span><span data-l="en">Claude Code, Codex, Gemini or Cursor start with your tools already loaded.</span></p></div>
-      <div class="reveal"><span class="n">06</span><h4><span data-l="es">Siempre al día</span><span data-l="en">Always up to date</span></h4><p><span data-l="es">Actualiza cada app y cada CLI con un clic. WorkStudio se actualiza solo.</span><span data-l="en">Updates every app and CLI with one click. WorkStudio updates itself.</span></p></div>
+    <h2><span data-l="es">Todo en una ventana</span><span data-l="en">Everything in one window</span></h2>
+    <div class="shots">
+      <figure>
+        <figcaption><h3><span data-l="es">El tablero</span><span data-l="en">The board</span></h3><p><span data-l="es">El estado de cada app, sus avisos y sus versiones. Conectás y desconectás con un clic, y brain, Lumina, OpenBlocks y Spaces se pueden usar adentro.</span><span data-l="en">Every app’s status, notifications and versions. Plug in and out with one click, and use brain, Lumina, OpenBlocks and Spaces right inside.</span></p></figcaption>
+        <div class="shot"><img data-l="es" src="assets/shots/inicio-es.webp" width="1860" height="1162" loading="lazy" alt="Inicio de WorkStudio con las apps conectadas por cables al servidor MCP"><img data-l="en" src="assets/shots/inicio-en.webp" width="1860" height="1162" loading="lazy" alt="WorkStudio home with the apps wired to the MCP server"></div>
+      </figure>
+      <figure>
+        <figcaption><h3><span data-l="es">Un chat con todo a mano</span><span data-l="en">A chat with everything at hand</span></h3><p><span data-l="es">Hablá con Claude, Codex, Gemini, un modelo de Ollama o de llama.cpp o un agente de OpenCue. Usa brain, Lumina y tu vault, abre lo que crea al costado y suma las skills que ya tenés con una barra.</span><span data-l="en">Talk to Claude, Codex, Gemini, an Ollama or llama.cpp model or an OpenCue agent. It uses brain, Lumina and your vault, opens what it makes on the side and adds the skills you already have with a slash.</span></p></figcaption>
+        <div class="shot"><img data-l="es" src="assets/shots/chat-es.webp" width="1860" height="1162" loading="lazy" alt="Chat de WorkStudio con una página creada por el modelo abierta al costado"><img data-l="en" src="assets/shots/chat-en.webp" width="1860" height="1162" loading="lazy" alt="WorkStudio chat with a page made by the model open on the side"></div>
+      </figure>
+      <figure>
+        <figcaption><h3><span data-l="es">Hasta seis terminales</span><span data-l="en">Up to six terminals</span></h3><p><span data-l="es">Claude Code, Codex, Gemini o Cursor arrancan con las herramientas de tus apps ya cargadas.</span><span data-l="en">Claude Code, Codex, Gemini or Cursor start with your apps’ tools already loaded.</span></p></figcaption>
+        <div class="shot"><img data-l="es" src="assets/shots/terminales-es.webp" width="1860" height="1162" loading="lazy" alt="Cuatro terminales abiertas en WorkStudio"><img data-l="en" src="assets/shots/terminales-en.webp" width="1860" height="1162" loading="lazy" alt="Four terminals open in WorkStudio"></div>
+      </figure>
+      <figure>
+        <figcaption><h3><span data-l="es">Tareas que corren solas</span><span data-l="en">Tasks that run themselves</span></h3><p><span data-l="es">Prompts cada día, cada semana o cada tanto, con el modelo y las skills que elijas. Cada corrida queda como un chat.</span><span data-l="en">Prompts every day, every week or every so often, with the model and skills you pick. Every run is saved as a chat.</span></p></figcaption>
+        <div class="shot"><img data-l="es" src="assets/shots/automatizaciones-es.webp" width="1860" height="1162" loading="lazy" alt="Automatizaciones de WorkStudio con sus plantillas"><img data-l="en" src="assets/shots/automatizaciones-en.webp" width="1860" height="1162" loading="lazy" alt="WorkStudio automations with their templates"></div>
+      </figure>
+    </div>
+    <div class="also">
+      <div><h3>Second brain</h3><p><span data-l="es">Tu vault de OpenBlocks es la carpeta de contexto: la IA lee primero el mapa AGENTS y guarda ideas, no datos crudos. Usa el método de Ben AI, con sus tres skills incluidas.</span><span data-l="en">Your OpenBlocks vault is the context folder: the AI reads the AGENTS map first and saves insights, not raw data. It uses Ben AI’s method, with its three skills included.</span></p></div>
+      <div><h3><span data-l="es">Siempre al día</span><span data-l="en">Always up to date</span></h3><p><span data-l="es">Actualiza cada app y cada CLI con un clic. WorkStudio se actualiza solo.</span><span data-l="en">Update every app and CLI with one click. WorkStudio updates itself.</span></p></div>
     </div>
   </div>
 </section>
 
-<section id="mcp" style="background:var(--paper-2)">
+<section class="models">
   <div class="wrap">
-    <div class="kicker reveal">MCP</div>
-    <h2 class="reveal"><span data-l="es">Un solo servidor, <em>todas tus herramientas</em>.</span><span data-l="en">One server, <em>all your tools</em>.</span></h2>
-    <p class="sub reveal"><span data-l="es">WorkStudio junta las herramientas de tus apps en <code class="i">workstudio</code> y lo conecta a tus agentes con un clic, con copia de seguridad.</span><span data-l="en">WorkStudio merges your apps' tools into <code class="i">workstudio</code> and connects it to your agents in one click, with a backup.</span></p>
-    <div class="flow reveal">
-      <div class="col">
-        <div class="node"><img class="mono" src="assets/brands/brain.png" alt="">brain<small>brain__*</small></div>
-        <div class="node"><img src="assets/brands/lumina.svg" alt="">Lumina<small>lumina__*</small></div>
-        <div class="node"><img src="assets/brands/opencue.svg" alt="">OpenCue<small>opencue__*</small></div>
-        <div class="node"><img src="assets/brands/openblocks.svg" alt="">OpenBlocks<small>openblocks__*</small></div>
-        <div class="node"><img src="assets/brands/spaces.svg" alt="">Spaces<small>spaces__*</small></div>
-      </div>
-      <div class="hub"><img src="assets/logo.svg" alt="AI WorkStudio"><code>workstudio</code></div>
-      <div class="col">
-        <div class="node"><img class="mono" src="assets/brands/anthropic.png" alt="">Claude Code · Desktop</div>
-        <div class="node"><img class="mono" src="assets/brands/openai.png" alt="">Codex</div>
-        <div class="node"><img class="mono" src="assets/brands/gemini.png" alt="">Gemini · Cursor · Windsurf</div>
-      </div>
-    </div>
+    <h2><span data-l="es">Con los modelos que ya usás</span><span data-l="en">With the models you already use</span></h2>
+    <ul><li><img class=mono src="assets/brands/anthropic.png" alt="" width="24" height="24" loading="lazy">Claude</li><li><img class=mono src="assets/brands/openai.png" alt="" width="24" height="24" loading="lazy">OpenAI</li><li><img class=mono src="assets/brands/gemini.png" alt="" width="24" height="24" loading="lazy">Gemini</li><li><img class=mono src="assets/brands/grok.png" alt="" width="24" height="24" loading="lazy">Grok</li><li><img class=mono src="assets/brands/ollama.png" alt="" width="24" height="24" loading="lazy">Ollama</li><li><img class=mono src="assets/brands/lmstudio.png" alt="" width="24" height="24" loading="lazy">LM Studio</li><li><img src="assets/brands/llamacpp.svg" alt="" width="24" height="24" loading="lazy">llama.cpp</li><li><img class=mono src="assets/brands/openrouter.svg" alt="" width="24" height="24" loading="lazy">OpenRouter</li><li><img class=mono src="assets/brands/muse.png" alt="" width="24" height="24" loading="lazy">Muse</li><li><img class=mono src="assets/brands/cheaperinference.png" alt="" width="24" height="24" loading="lazy">Cheaper Inference</li></ul>
   </div>
 </section>
 
 <section id="faq">
-  <div class="wrap narrow">
-    <div class="kicker"><span data-l="es">Preguntas</span><span data-l="en">Questions</span></div>
-    <h2><span data-l="es">Lo que conviene saber.</span><span data-l="en">Good to know.</span></h2>
+  <div class="wrap split">
+    <h2><span data-l="es">Lo que conviene saber</span><span data-l="en">Good to know</span></h2>
     <div class="faq">
       <details><summary><span data-l="es">¿Necesito tener instaladas brain, Lumina, OpenCue, OpenBlocks y Spaces?</span><span data-l="en">Do I need brain, Lumina, OpenCue, OpenBlocks and Spaces installed?</span></summary><p><span data-l="es">No. WorkStudio funciona solo y te muestra cuáles faltan, con un botón para instalar cada una.</span><span data-l="en">No. WorkStudio works on its own and shows which ones are missing, with a button to install each.</span></p></details>
       <details><summary><span data-l="es">¿Mis datos salen de la compu?</span><span data-l="en">Does my data leave my computer?</span></summary><p><span data-l="es">No. Solo habla con tus apps en 127.0.0.1, con GitHub y npm para ver versiones nuevas, y con la web solo si usás la búsqueda del chat. Detalles en la <a href="privacy.html">política de privacidad</a>.</span><span data-l="en">No. It only talks to your apps on 127.0.0.1, to GitHub and npm to check for new versions, and to the web only if you use the chat's search. Details in the <a href="privacy.html">privacy policy</a>.</span></p></details>
-      <details><summary><span data-l="es">¿Qué toca cuando conecto un cliente MCP?</span><span data-l="en">What does connecting an MCP client change?</span></summary><p><span data-l="es">Agrega el servidor <code class="i">workstudio</code> a la config de ese cliente y guarda una copia <code class="i">.bak-workstudio</code> la primera vez. Desconectar quita solo lo que puso.</span><span data-l="en">It adds the <code class="i">workstudio</code> server to that client's config and keeps a <code class="i">.bak-workstudio</code> copy the first time. Disconnecting removes only what it added.</span></p></details>
-      <details><summary><span data-l="es">¿Cómo lo actualizo o lo desinstalo?</span><span data-l="en">How do I update or uninstall it?</span></summary><p><span data-l="es">Se actualiza solo desde Actualizaciones, o con <code class="i">workstudio update</code>. Para sacarlo: <code class="i">workstudio uninstall</code>.</span><span data-l="en">It updates itself from Updates, or with <code class="i">workstudio update</code>. To remove it: <code class="i">workstudio uninstall</code>.</span></p></details>
+      <details><summary><span data-l="es">¿Qué toca cuando conecto un cliente MCP?</span><span data-l="en">What does connecting an MCP client change?</span></summary><p><span data-l="es">Agrega el servidor <code>workstudio</code> a la config de ese cliente y guarda una copia <code>.bak-workstudio</code> la primera vez. Desconectar quita solo lo que puso.</span><span data-l="en">It adds the <code>workstudio</code> server to that client's config and keeps a <code>.bak-workstudio</code> copy the first time. Disconnecting removes only what it added.</span></p></details>
+      <details><summary><span data-l="es">¿Cómo lo actualizo o lo desinstalo?</span><span data-l="en">How do I update or uninstall it?</span></summary><p><span data-l="es">Se actualiza solo desde Actualizaciones, o con <code>workstudio update</code>. Para sacarlo: <code>workstudio uninstall</code>.</span><span data-l="en">It updates itself from Updates, or with <code>workstudio update</code>. To remove it: <code>workstudio uninstall</code>.</span></p></details>
       <details><summary><span data-l="es">macOS dice que la app no se puede abrir</span><span data-l="en">macOS says the app can't be opened</span></summary><p><span data-l="es">Los instaladores todavía no están firmados por Apple. El comando de instalación ya lo resuelve; si bajaste el .dmg a mano, hacé clic derecho → Abrir la primera vez.</span><span data-l="en">The installers aren't signed by Apple yet. The install command handles it; if you downloaded the .dmg yourself, right-click → Open the first time.</span></p></details>
+    </div>
     </div>
   </div>
 </section>
 
-<section id="instalar" class="cta" style="padding-top:40px">
+<section id="instalar" class="board cta">
   <div class="wrap">
-    <h2><span data-l="es">Un comando. <em>Todo tu estudio.</em></span><span data-l="en">One command. <em>Your whole studio.</em></span></h2>
-    <p class="sub"><span data-l="es">En macOS queda en Aplicaciones, en Linux en el menú de apps y en Windows en el menú Inicio. Sin sudo.</span><span data-l="en">On macOS it goes to Applications, on Linux to the app menu and on Windows to the Start menu. No sudo.</span></p>
-    <div class="install" data-install>
-      <div class="tabs">
-        <button data-os="unix" class="on">macOS / Linux</button>
-        <button data-os="win">Windows</button>
-        <label><input type="checkbox" data-all checked> <span data-l="es">con las 3 apps</span><span data-l="en">with the 3 apps</span></label>
+    <svg class="cables" aria-hidden="true"></svg>
+    <div class="block">
+      <div class="jacks" aria-hidden="true"><span class="jack" data-end="brain"><i></i></span><span class="jack" data-end="opencue"><i></i></span><span class="jack" data-end="lumina"><i></i></span><span class="jack" data-end="openblocks"><i></i></span><span class="jack" data-end="spaces"><i></i></span></div>
+      <h2><span data-l="es">Un comando y listo</span><span data-l="en">One command and you’re set</span></h2>
+      <p><span data-l="es">En macOS queda en Aplicaciones, en Linux en el menú de apps y en Windows en el menú Inicio. Sin sudo.</span><span data-l="en">On macOS it goes to Applications, on Linux to the app menu and on Windows to the Start menu. No sudo.</span></p>
+      <div class="install" data-install>
+      <div class="cmd"><code data-cmd tabindex="0"></code><button type="button" data-copy>Copiar</button></div>
+      <div class="opts">
+        <span class="seg" role="group" aria-label="Sistema / System"><button type="button" data-os="unix">macOS / Linux</button><button type="button" data-os="win">Windows</button></span>
+        <label><input type="checkbox" data-all checked> <span data-l="es">con las 5 apps</span><span data-l="en">with the 5 apps</span></label>
       </div>
-      <div class="cmd"><span class="p">$</span><code data-cmd></code><button data-copy>Copiar</button></div>
-      <small data-note></small>
+      <p class="hint" data-note></p>
+    </div>
+      <p class="dl"><a href="https://github.com/Lautaro005/workstudio/releases/latest" data-download><span data-l="es">Descargar el instalador</span><span data-l="en">Download the installer</span></a></p>
     </div>
   </div>
 </section>
@@ -217,12 +192,12 @@
 <footer>
   <div class="wrap">
     <div class="grid">
-      <div><a class="brand" href="./"><img src="assets/logo.svg" alt="">AI WorkStudio</a><p style="margin-top:12px;max-width:260px"><span data-l="es">Tus IAs locales en un solo estudio.</span><span data-l="en">Your local AI apps in one studio.</span></p></div>
-      <div><h5><span data-l="es">Producto</span><span data-l="en">Product</span></h5><ul><li><a href="docs.html">Docs</a></li><li><a href="changelog.html">Changelog</a></li><li><a href="https://github.com/Lautaro005/workstudio/releases"><span data-l="es">Descargas</span><span data-l="en">Downloads</span></a></li><li><a href="llms.txt">llms.txt</a></li></ul></div>
-      <div><h5><span data-l="es">La familia</span><span data-l="en">The family</span></h5><ul><li><a href="https://lautaro005.github.io/brain/">brain</a></li><li><a href="https://lautaro005.github.io/opencue/">OpenCue</a></li><li><a href="https://lautaro005.github.io/lumina/">Lumina</a></li><li><a href="https://lautaro005.github.io/openblocks/">OpenBlocks</a></li><li><a href="https://lautaro005.github.io/Spaces/">Spaces</a></li></ul></div>
-      <div><h5><span data-l="es">Proyecto</span><span data-l="en">Project</span></h5><ul><li><a href="https://github.com/Lautaro005/workstudio">GitHub</a></li><li><a href="privacy.html"><span data-l="es">Privacidad</span><span data-l="en">Privacy policy</span></a></li><li><a href="https://github.com/Lautaro005/workstudio/blob/main/LICENSE"><span data-l="es">Licencia</span><span data-l="en">License</span></a></li></ul></div>
+      <div><a class="brand" href="./"><img src="assets/logo.svg" alt="" width="30" height="30">WorkStudio</a><p><span data-l="es">Todas tus IAs, enchufadas.</span><span data-l="en">All your AIs, plugged in.</span></p></div>
+      <div><h2><span data-l="es">Producto</span><span data-l="en">Product</span></h2><ul><li><a href="docs.html">Docs</a></li><li><a href="changelog.html"><span data-l="es">Novedades</span><span data-l="en">Changelog</span></a></li><li><a href="https://github.com/Lautaro005/workstudio/releases"><span data-l="es">Descargas</span><span data-l="en">Downloads</span></a></li><li><a href="llms.txt">llms.txt</a></li></ul></div>
+      <div><h2><span data-l="es">La familia</span><span data-l="en">The family</span></h2><ul><li><a href="https://lautaro005.github.io/brain/">brain</a></li><li><a href="https://lautaro005.github.io/opencue/">OpenCue</a></li><li><a href="https://lautaro005.github.io/lumina/">Lumina</a></li><li><a href="https://lautaro005.github.io/openblocks/">OpenBlocks</a></li><li><a href="https://lautaro005.github.io/Spaces/">Spaces</a></li></ul></div>
+      <div><h2><span data-l="es">Proyecto</span><span data-l="en">Project</span></h2><ul><li><a href="https://github.com/Lautaro005/workstudio">GitHub</a></li><li><a href="privacy.html"><span data-l="es">Privacidad</span><span data-l="en">Privacy policy</span></a></li><li><a href="https://github.com/Lautaro005/workstudio/blob/main/LICENSE"><span data-l="es">Licencia</span><span data-l="en">License</span></a></li></ul></div>
     </div>
-    <div class="legal"><span>© 2026 Lautaro Silva · Apache-2.0 + Commons Clause</span><span class="lang" role="group" aria-label="Idioma / Language"><button data-set-lang="es">Español</button><button data-set-lang="en">English</button></span></div>
+    <div class="legal"><span>Apache-2.0 + Commons Clause</span></div>
   </div>
 </footer>
 

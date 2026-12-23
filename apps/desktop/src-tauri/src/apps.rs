@@ -218,20 +218,8 @@ pub fn log_tail(id: &str, lines: usize) -> String {
     all[all.len().saturating_sub(lines)..].join("\n")
 }
 
-pub fn stop(app: &AppDef) -> anyhow::Result<()> {
-    if let Some(stop) = &app.stop {
-        if !stop.url.is_empty() {
-            let mut req = http_agent(1500).post(&stop.url);
-            if !stop.header.is_empty() {
-                req = req.header(&stop.header, &stop.value);
-            }
-            req.header("Content-Type", "application/json")
-                .send("{}")
-                .map_err(|e| anyhow::anyhow!("{e}"))?;
-            return Ok(());
-        }
-    }
-    anyhow::ensure!(!app.process.is_empty(), "No sé cómo cerrar {}", app.name);
+/// Asks the app's process to close (SIGTERM on macOS and Linux).
+fn stop_process(app: &AppDef) {
     #[cfg(windows)]
     shellenv::capture(
         &format!(
@@ -246,21 +234,76 @@ pub fn stop(app: &AppDef) -> anyhow::Result<()> {
             .args(["-x", &app.process])
             .status();
     }
+}
+
+pub fn stop(app: &AppDef) -> anyhow::Result<()> {
+    if let Some(stop) = &app.stop {
+        if !stop.url.is_empty() {
+            // brain and Lumina keep their window in another process: close it too, or it would stay
+            // open on a server that is gone. It may take its server down with it.
+            if app.process != app.cli && uses_own_window(app) && process_running(&app.process) {
+                stop_process(app);
+                for _ in 0..20 {
+                    std::thread::sleep(Duration::from_millis(250));
+                    if !process_running(&app.process) {
+                        break;
+                    }
+                }
+                if !healthy(app) {
+                    return Ok(());
+                }
+            }
+            let mut req = http_agent(1500).post(&stop.url);
+            if !stop.header.is_empty() {
+                req = req.header(&stop.header, &stop.value);
+            }
+            req.header("Content-Type", "application/json")
+                .send("{}")
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
+            return Ok(());
+        }
+    }
+    anyhow::ensure!(!app.process.is_empty(), "No sé cómo cerrar {}", app.name);
+    stop_process(app);
     Ok(())
 }
 
-/// Opens an app in its own window: the .app on macOS, otherwise its command.
+/// The command that opens the app's own window. Native apps are started and opened the same way.
+fn open_cmd(app: &AppDef) -> &str {
+    let cmd = app.open.here();
+    if !cmd.is_empty() {
+        return cmd;
+    }
+    if app.kind != "native" {
+        return "";
+    }
+    match app.start.here() {
+        "" => &app.cli,
+        c => c,
+    }
+}
+
+/// Does the user open this app in its own window instead of inside WorkStudio?
+pub fn uses_own_window(app: &AppDef) -> bool {
+    app.kind == "native"
+        || (!open_cmd(app).is_empty() && crate::settings::load().own_window.contains(&app.id))
+}
+
+/// Opens an app in its own window: the .app on macOS, otherwise its command. A server that already
+/// runs is reused by the app, so this never starts a second one.
 pub fn open_native(app: &AppDef) -> anyhow::Result<()> {
     if let Some(p) = crate::paths::find_mac_app(&app.mac_app) {
-        std::process::Command::new("open").arg(p).spawn()?;
+        let ok = std::process::Command::new("open").arg(&p).status()?;
+        anyhow::ensure!(ok.success(), "{}: open {}", app.name, p.display());
         return Ok(());
     }
-    let cmd = app.start.here();
-    let bin = if app.cli.is_empty() {
-        cmd.split_whitespace().next().unwrap_or("")
-    } else {
-        &app.cli
-    };
-    anyhow::ensure!(shellenv::has(bin), "{} no está instalado", app.name);
-    shellenv::spawn_detached(&app.id, if cmd.is_empty() { bin } else { cmd })
+    let cmd = open_cmd(app);
+    let bin = cmd.split_whitespace().next().unwrap_or("");
+    anyhow::ensure!(
+        shellenv::has(bin),
+        "{} {}",
+        app.name,
+        crate::settings::tr("no está instalado", "is not installed")
+    );
+    shellenv::spawn_watched(&app.id, cmd, Duration::from_millis(2500))
 }

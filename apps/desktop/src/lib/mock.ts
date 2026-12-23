@@ -21,9 +21,9 @@ let settings = {
   terminal_font_size: 13,
   terminal_shell: "",
   close_to_tray: true,
-  onboarded: true,
+  onboarded: !location.search.includes("bienvenida"),
   language: "system",
-  open_in_app: [] as string[],
+  own_window: ["lumina"] as string[],
   chat_model: "claude:sonnet",
   chat_tools: ["brain"],
 };
@@ -51,6 +51,8 @@ const chats: MockChat[] = [
   },
   {
     id: "c2",
+    folder: "~/Documentos/Tesis",
+    mode: "edit",
     title: "Patentes: repaso para el parcial",
     created: now - 7200_000,
     updated: now - 7100_000,
@@ -124,6 +126,32 @@ const skills = [
   { name: "agenda", description: "Armar la agenda de la semana", source: "opencue", group: "OpenCue", path: "~/Library/Application Support/opencue/skills/agenda/SKILL.md" },
   { name: "notas", description: "Cómo guardar notas en el vault", source: "brain", group: "brain", path: "~/.brain/vault/skills/notas.md" },
 ];
+const perms = [
+  { id: "desktop", state: "granted", at: now - 864e5 },
+  { id: "documents", state: "unknown", at: 0 },
+  { id: "downloads", state: "denied", at: now - 864e5 },
+  { id: "volumes", state: "unknown", at: 0 },
+  { id: "cloud", state: "unknown", at: 0 },
+  { id: "full_disk", state: "unknown", at: 0 },
+  { id: "microphone", state: "granted", at: 0 },
+  { id: "speech", state: "unknown", at: 0 },
+];
+/** Who uses each folder, like `permissions::folders` on the Rust side. */
+const folderList = () => {
+  const out = new Map<string, any>();
+  const add = (path: string | undefined, kind: string, id: string, name: string, mode: string) => {
+    if (!path) return;
+    const f = out.get(path) ?? { path, guard: "", used_by: [] };
+    f.used_by.push({ kind, id, name, mode });
+    out.set(path, f);
+  };
+  projects.forEach((p) => add(p.folder, "project", p.id, p.name, p.mode));
+  automations.forEach((x) => add(x.folder, "automation", x.id, x.name, x.mode));
+  chats.forEach((c) => add(c.folder, "chat", c.id, c.title, c.mode ?? "read"));
+  add("~/Desktop/Mi vault", "app", "openblocks", "OpenBlocks", "");
+  add("~/Documents/spaces", "app", "spaces", "Spaces", "");
+  return [...out.values()];
+};
 const llama: any = {
   url: "http://127.0.0.1:9931",
   up: true,
@@ -150,6 +178,7 @@ export const mock = {
         return { apps: catalog.apps.map((x) => ({ ...x, builtin: true })), clis: catalog.clis };
       case "get_statuses":
         return statuses;
+      case "app_open_native":
       case "app_start":
         statuses = statuses.map((s) => (s.id === a.id ? { ...s, running: true } : s));
         emit("apps-status", statuses);
@@ -185,6 +214,9 @@ export const mock = {
         ];
       case "mcp_list":
         return servers;
+      case "mcp_toggle":
+        servers.forEach((s) => s.name === a.name && (s.enabled = a.enabled));
+        return null;
       case "mcp_hub_tools":
         return [
           { name: "brain__search_knowledge", description: "[brain] Búsqueda híbrida en el vault y las fuentes" },
@@ -251,7 +283,7 @@ export const mock = {
           : o.agent
           ? `Listo, me ocupo desde OpenCue. (vista previa: respondería **${o.agent}**)`
           : wantsPage
-            ? 'Te armé un pomodoro simple: 25 minutos de foco y 5 de descanso.\n\n<artifact id="pomodoro" type="html" title="Pomodoro">\n<!doctype html><html><body style="font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0;background:#faf8f4"><div style="text-align:center"><h1 id="t" style="font-size:64px;margin:0">25:00</h1><button onclick="go()" style="font-size:18px;padding:8px 18px;border-radius:10px;border:0;background:#c2410c;color:#fff">Empezar</button></div><script>let s=1500,i;function go(){clearInterval(i);i=setInterval(()=>{s--;t.textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")},1000)}</script></body></html>\n</artifact>\n\nTocá **Empezar** para arrancar.'
+            ? 'Te armé un pomodoro simple: 25 minutos de foco y 5 de descanso.\n\n<artifact id="pomodoro" type="html" title="Pomodoro">\n<!doctype html><html><body style="font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0;background:#fff;color:#111"><div style="text-align:center"><h1 id="t" style="font-size:64px;margin:0">25:00</h1><button onclick="go()" style="font-size:18px;padding:8px 18px;border-radius:6px;border:0;background:#111;color:#fff">Empezar</button></div><script>let s=1500,i;function go(){clearInterval(i);i=setInterval(()=>{s--;t.textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")},1000)}</script></body></html>\n</artifact>\n\nTocá **Empezar** para arrancar.'
             : "Esto es la **vista previa del navegador**: en la app, la respuesta llega del modelo que elegiste, con " + (o.tools.length ? o.tools.join(", ") : "ninguna herramienta") + (o.files?.length ? ` y ${o.files.length} archivo(s)` : "") + (o.folder ? ` en \`${o.folder}\`` : "") + ".\n\n```python\nprint('hola')\n```";
         const chunks = answer.match(/[\s\S]{1,24}/g) ?? [];
         const tool = o.agent ? `OpenCue → ${o.agent}` : o.tools[0] ? `${o.tools[0]}__search_knowledge` : "";
@@ -418,6 +450,19 @@ export const mock = {
       case "settings_set":
         settings = a.value;
         return null;
+      case "permissions_list":
+        return { os: "macos", system: perms, folders: folderList() };
+      case "permissions_request": {
+        const p = perms.find((x) => x.id === a.id);
+        if (p) Object.assign(p, { state: "granted", at: Date.now() });
+        return "granted";
+      }
+      case "permissions_folder_mode": {
+        const list: any[] = a.kind === "chat" ? chats : a.kind === "project" ? projects : automations;
+        const x = list.find((y) => y.id === a.id);
+        if (x) Object.assign(x, a.mode ? { mode: a.mode } : { folder: "", mode: "read" });
+        return null;
+      }
       case "app_info":
         return { version: "0.1.3", os: "macos", arch: "aarch64", data_dir: "~/.workstudio", workspace: "~/.workstudio/workspace", shell: "/bin/zsh" };
       default:

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { tt } from "./i18n";
-import { call, isWindows, on, type AppDef, type AppInfo, type AppStatus, type CliDef, type LaunchInfo, type Note, type Settings, type UpdateInfo, type Usage } from "./api";
+import { call, here, isWindows, on, type AppDef, type AppInfo, type AppStatus, type CliDef, type LaunchInfo, type Note, type Settings, type UpdateInfo, type Usage } from "./api";
 
 export type Pane = {
   id: string;
@@ -44,7 +44,8 @@ type State = {
   busy: Record<string, string>;
   selfUpdate: { version: string; notes?: string } | null;
   /** Set when something asks to open an app on its own interface (not its details). */
-  appIntent: string | null;
+  /** Set when the details page was asked for by name: the app itself does not cover it. */
+  detailsOf: string | null;
   chatLive: Record<string, Live>;
   /** Bumps when a chat answer ends, so views reload it from disk. */
   chatTick: number;
@@ -55,8 +56,8 @@ type State = {
 
   init: () => Promise<void>;
   go: (route: string) => void;
-  openApp: (id: string) => void;
-  takeAppIntent: (id: string) => boolean;
+  openApp: (id: string) => Promise<void>;
+  showDetails: (id: string) => void;
   chatStarted: (id: string) => void;
   openChatId: (id: string) => void;
   reloadCatalog: () => Promise<void>;
@@ -77,6 +78,12 @@ type State = {
   patchPane: (id: string, patch: Partial<Pane>) => void;
   setFocus: (id: string | null) => void;
 };
+
+/** Apps that can open in their own window and also inside WorkStudio: the user picks one. */
+export const hasOwnWindow = (app: AppDef) => app.kind === "web" && !!app.open && !!here(app.open);
+
+/** Does "Abrir" take this app to its own window? */
+export const opensOutside = (app: AppDef, settings: Settings | null) => app.kind === "native" || (hasOwnWindow(app) && (settings?.own_window ?? []).includes(app.id));
 
 let toastId = 1;
 let paneSeq = 1;
@@ -137,7 +144,7 @@ export const useStore = create<State>((set, get) => ({
   toasts: [],
   busy: {},
   selfUpdate: null,
-  appIntent: null,
+  detailsOf: null,
   chatLive: {},
   chatTick: 0,
   chatIntent: null,
@@ -209,17 +216,36 @@ export const useStore = create<State>((set, get) => ({
   },
 
   go(route) {
-    set({ route });
+    set({ route, detailsOf: null });
   },
 
-  openApp(id) {
-    set({ route: `app:${id}`, appIntent: id });
+  async openApp(id) {
+    const { apps, statuses, settings, start } = get();
+    const app = apps.find((a) => a.id === id);
+    if (!app || !statuses[id]?.installed) return get().go(`app:${id}`);
+    if (!opensOutside(app, settings)) {
+      if (!statuses[id]?.running) await start(id);
+      return get().go(`app:${id}`);
+    }
+    if (get().busy[id]) return;
+    set((s) => ({ busy: { ...s.busy, [id]: "open" } }));
+    try {
+      await call("app_open_native", { id });
+      get().toast(tt("Abriendo {name}", { name: app.name }), "success");
+    } catch (e) {
+      get().toast(String(e), "error");
+    } finally {
+      set((s) => {
+        const b = { ...s.busy };
+        delete b[id];
+        return { busy: b };
+      });
+      get().refresh(false);
+    }
   },
 
-  takeAppIntent(id) {
-    if (get().appIntent !== id) return false;
-    set({ appIntent: null });
-    return true;
+  showDetails(id) {
+    set({ route: `app:${id}`, detailsOf: id });
   },
 
   openChatId(id) {

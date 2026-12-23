@@ -3,35 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Docs — AI WorkStudio</title>
-<meta name="title-es" content="Docs — AI WorkStudio">
-<meta name="title-en" content="Docs — AI WorkStudio">
+<title>Docs de AI WorkStudio</title>
+<meta name="title-es" content="Docs de AI WorkStudio">
+<meta name="title-en" content="AI WorkStudio docs">
 <meta name="description" content="Todo lo que hay que saber de AI WorkStudio: instalación, apps, chat, terminales, servidor MCP, actualizaciones, archivos y solución de problemas.">
+<meta name="theme-color" content="#ebebe9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131312" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=JetBrains+Mono:wght@400;600&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
+<link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
 
-<nav class="top">
+<a class="skip" href="#contenido"><span data-l="es">Ir al contenido</span><span data-l="en">Skip to content</span></a>
+<nav class="top" aria-label="WorkStudio">
   <div class="wrap">
-    <a class="brand" href="./"><img src="assets/logo.svg" alt="">AI WorkStudio</a>
+    <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="30" height="30">WorkStudio</a>
     <div class="links">
       <a href="./#apps">Apps</a>
       <a href="./#mcp">MCP</a>
       <a href="docs.html">Docs</a>
       <a href="https://github.com/Lautaro005/workstudio">GitHub</a>
-      <span class="lang" role="group" aria-label="Idioma / Language"><button data-set-lang="es">ES</button><button data-set-lang="en">EN</button></span>
-      <a class="btn sm primary" href="./#instalar"><span data-l="es">Instalar</span><span data-l="en">Install</span></a>
+      <span class="lang" role="group" aria-label="Idioma / Language"><button type="button" data-set-lang="es" aria-label="Español">ES</button><button type="button" data-set-lang="en" aria-label="English">EN</button></span>
+      <a class="btn primary" href="./#instalar"><span data-l="es">Instalar</span><span data-l="en">Install</span></a>
     </div>
   </div>
 </nav>
 
-<div class="wrap page-head">
-  <div class="kicker">Docs</div>
+<div class="wrap page-head" id="contenido">
   <h1><span data-l="es">Todo lo que hay que saber.</span><span data-l="en">Everything you need to know.</span></h1>
   <p class="sub"><span data-l="es">Cómo se instala, qué hace cada parte, dónde guarda las cosas y qué hacer si algo falla.</span><span data-l="en">How to install it, what each part does, where it keeps things and what to do if something fails.</span></p>
 </div>
@@ -60,12 +60,12 @@
 <section id="que-es">
 <div data-l="es">
 <h2>Qué es</h2>
-<p>AI WorkStudio es una app de escritorio para macOS, Windows y Linux que junta tus apps de IA locales — <a href="https://lautaro005.github.io/brain/">brain</a>, <a href="https://lautaro005.github.io/lumina/">Lumina</a>, <a href="https://lautaro005.github.io/opencue/">OpenCue</a>, <a href="https://lautaro005.github.io/openblocks/">OpenBlocks</a> y las que sumes — en un solo lugar. Muestra su estado, sus avisos y sus versiones, las arranca y las detiene, junta sus herramientas en un solo servidor MCP y suma un chat y hasta seis terminales.</p>
+<p>AI WorkStudio es una app de escritorio para macOS, Windows y Linux que junta tus apps de IA locales (<a href="https://lautaro005.github.io/brain/">brain</a>, <a href="https://lautaro005.github.io/lumina/">Lumina</a>, <a href="https://lautaro005.github.io/opencue/">OpenCue</a>, <a href="https://lautaro005.github.io/openblocks/">OpenBlocks</a> y las que sumes) en un solo lugar. Muestra su estado, sus avisos y sus versiones, las arranca y las detiene, junta sus herramientas en un solo servidor MCP y suma un chat y hasta seis terminales.</p>
 <p>Cada app sigue siendo independiente: WorkStudio no las reemplaza, las encuentra y las conecta. Todo corre en tu compu.</p>
 </div>
 <div data-l="en">
 <h2>What it is</h2>
-<p>AI WorkStudio is a desktop app for macOS, Windows and Linux that brings your local AI apps — <a href="https://lautaro005.github.io/brain/">brain</a>, <a href="https://lautaro005.github.io/lumina/">Lumina</a>, <a href="https://lautaro005.github.io/opencue/">OpenCue</a>, <a href="https://lautaro005.github.io/openblocks/">OpenBlocks</a> and any you add — into one place. It shows their status, notifications and versions, starts and stops them, merges their tools into a single MCP server and adds a chat and up to six terminals.</p>
+<p>AI WorkStudio is a desktop app for macOS, Windows and Linux that brings your local AI apps (<a href="https://lautaro005.github.io/brain/">brain</a>, <a href="https://lautaro005.github.io/lumina/">Lumina</a>, <a href="https://lautaro005.github.io/opencue/">OpenCue</a>, <a href="https://lautaro005.github.io/openblocks/">OpenBlocks</a> and any you add) into one place. It shows their status, notifications and versions, starts and stops them, merges their tools into a single MCP server and adds a chat and up to six terminals.</p>
 <p>Each app stays independent: WorkStudio doesn't replace them, it finds and connects them. Everything runs on your computer.</p>
 </div>
 </section>
@@ -454,6 +454,7 @@
 <tr><th>Sección</th><th>Qué tiene</th></tr>
 <tr><td>General</td><td>Tu nombre (para el saludo), idioma (español, inglés o el del sistema), tema (claro, oscuro o el del sistema) y cerrar a la bandeja.</td></tr>
 <tr><td>Avisos</td><td>Avisos del sistema y un botón para probarlos.</td></tr>
+<tr><td>Permisos</td><td>Qué puede hacer WorkStudio en tu compu: las carpetas que protege macOS (Escritorio, Documentos, Descargas, discos y nubes), acceso total al disco, micrófono, voz y avisos. También las carpetas que usan tus chats, proyectos y automatizaciones, con un botón para que solo lean, para que editen o para quitarlas.</td></tr>
 <tr><td>Apps</td><td>Qué apps se abren dentro de WorkStudio.</td></tr>
 <tr><td>Chat</td><td>Tus instrucciones personales y las skills: ordenadas por origen, con buscador, y un clic para apagar o encender cada una (las apagadas no aparecen en el resto de la app).</td></tr>
 <tr><td>Modelos</td><td>Qué modelos de cada proveedor aparecen en el selector del chat, modelos propios agregados por su ID (Claude Code, Codex y Gemini) y la tarjeta de <b>llama.cpp</b>: estado, cargar, descargar de memoria, bajar y borrar modelos, clave de API y su interfaz web.</td></tr>
@@ -468,6 +469,7 @@
 <tr><th>Section</th><th>What's in it</th></tr>
 <tr><td>General</td><td>Your name (for the greeting), language (Spanish, English or the system's), theme (light, dark or the system's) and close to the tray.</td></tr>
 <tr><td>Notifications</td><td>System notifications and a button to test them.</td></tr>
+<tr><td>Permissions</td><td>What WorkStudio can do on your computer: the folders macOS protects (Desktop, Documents, Downloads, drives and clouds), Full Disk Access, microphone, speech and notifications. Also the folders your chats, projects and automations use, with a button to let them only read, let them edit, or take them away.</td></tr>
 <tr><td>Apps</td><td>Which apps open inside WorkStudio.</td></tr>
 <tr><td>Chat</td><td>Your personal instructions and the skills: grouped by origin, with a search box, and one click to turn each one off or on (the ones that are off don't show up in the rest of the app).</td></tr>
 <tr><td>Models</td><td>Which models of each provider show in the chat picker, your own models added by ID (Claude Code, Codex and Gemini) and the <b>llama.cpp</b> card: status, load, unload, download and delete models, API key and its web interface.</td></tr>
@@ -594,12 +596,12 @@
 <footer>
   <div class="wrap">
     <div class="grid">
-      <div><a class="brand" href="./"><img src="assets/logo.svg" alt="">AI WorkStudio</a><p style="margin-top:12px;max-width:260px"><span data-l="es">Tus IAs locales en un solo estudio.</span><span data-l="en">Your local AI apps in one studio.</span></p></div>
-      <div><h5><span data-l="es">Producto</span><span data-l="en">Product</span></h5><ul><li><a href="docs.html">Docs</a></li><li><a href="changelog.html">Changelog</a></li><li><a href="https://github.com/Lautaro005/workstudio/releases"><span data-l="es">Descargas</span><span data-l="en">Downloads</span></a></li><li><a href="llms.txt">llms.txt</a></li></ul></div>
-      <div><h5><span data-l="es">La familia</span><span data-l="en">The family</span></h5><ul><li><a href="https://lautaro005.github.io/brain/">brain</a></li><li><a href="https://lautaro005.github.io/opencue/">OpenCue</a></li><li><a href="https://lautaro005.github.io/lumina/">Lumina</a></li><li><a href="https://lautaro005.github.io/openblocks/">OpenBlocks</a></li></ul></div>
-      <div><h5><span data-l="es">Proyecto</span><span data-l="en">Project</span></h5><ul><li><a href="https://github.com/Lautaro005/workstudio">GitHub</a></li><li><a href="privacy.html"><span data-l="es">Privacidad</span><span data-l="en">Privacy policy</span></a></li><li><a href="https://github.com/Lautaro005/workstudio/blob/main/LICENSE"><span data-l="es">Licencia</span><span data-l="en">License</span></a></li></ul></div>
+      <div><a class="brand" href="./"><img src="assets/logo.svg" alt="" width="30" height="30">WorkStudio</a><p><span data-l="es">Todas tus IAs, enchufadas.</span><span data-l="en">All your AIs, plugged in.</span></p></div>
+      <div><h2><span data-l="es">Producto</span><span data-l="en">Product</span></h2><ul><li><a href="docs.html">Docs</a></li><li><a href="changelog.html"><span data-l="es">Novedades</span><span data-l="en">Changelog</span></a></li><li><a href="https://github.com/Lautaro005/workstudio/releases"><span data-l="es">Descargas</span><span data-l="en">Downloads</span></a></li><li><a href="llms.txt">llms.txt</a></li></ul></div>
+      <div><h2><span data-l="es">La familia</span><span data-l="en">The family</span></h2><ul><li><a href="https://lautaro005.github.io/brain/">brain</a></li><li><a href="https://lautaro005.github.io/opencue/">OpenCue</a></li><li><a href="https://lautaro005.github.io/lumina/">Lumina</a></li><li><a href="https://lautaro005.github.io/openblocks/">OpenBlocks</a></li><li><a href="https://lautaro005.github.io/Spaces/">Spaces</a></li></ul></div>
+      <div><h2><span data-l="es">Proyecto</span><span data-l="en">Project</span></h2><ul><li><a href="https://github.com/Lautaro005/workstudio">GitHub</a></li><li><a href="privacy.html"><span data-l="es">Privacidad</span><span data-l="en">Privacy policy</span></a></li><li><a href="https://github.com/Lautaro005/workstudio/blob/main/LICENSE"><span data-l="es">Licencia</span><span data-l="en">License</span></a></li></ul></div>
     </div>
-    <div class="legal"><span>© 2026 Lautaro Silva · Apache-2.0 + Commons Clause</span><span class="lang" role="group" aria-label="Idioma / Language"><button data-set-lang="es">Español</button><button data-set-lang="en">English</button></span></div>
+    <div class="legal"><span>© 2026 Lautaro Silva · Apache-2.0 + Commons Clause</span></div>
   </div>
 </footer>
 

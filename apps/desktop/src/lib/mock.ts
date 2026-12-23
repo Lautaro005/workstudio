@@ -21,7 +21,7 @@ let settings = {
   terminal_font_size: 13,
   terminal_shell: "",
   close_to_tray: true,
-  onboarded: true,
+  onboarded: !location.search.includes("bienvenida"),
   language: "system",
   open_in_app: [] as string[],
   chat_model: "claude:sonnet",
@@ -51,6 +51,8 @@ const chats: MockChat[] = [
   },
   {
     id: "c2",
+    folder: "~/Documentos/Tesis",
+    mode: "edit",
     title: "Patentes: repaso para el parcial",
     created: now - 7200_000,
     updated: now - 7100_000,
@@ -124,6 +126,32 @@ const skills = [
   { name: "agenda", description: "Armar la agenda de la semana", source: "opencue", group: "OpenCue", path: "~/Library/Application Support/opencue/skills/agenda/SKILL.md" },
   { name: "notas", description: "Cómo guardar notas en el vault", source: "brain", group: "brain", path: "~/.brain/vault/skills/notas.md" },
 ];
+const perms = [
+  { id: "desktop", state: "granted", at: now - 864e5 },
+  { id: "documents", state: "unknown", at: 0 },
+  { id: "downloads", state: "denied", at: now - 864e5 },
+  { id: "volumes", state: "unknown", at: 0 },
+  { id: "cloud", state: "unknown", at: 0 },
+  { id: "full_disk", state: "unknown", at: 0 },
+  { id: "microphone", state: "granted", at: 0 },
+  { id: "speech", state: "unknown", at: 0 },
+];
+/** Who uses each folder, like `permissions::folders` on the Rust side. */
+const folderList = () => {
+  const out = new Map<string, any>();
+  const add = (path: string | undefined, kind: string, id: string, name: string, mode: string) => {
+    if (!path) return;
+    const f = out.get(path) ?? { path, guard: "", used_by: [] };
+    f.used_by.push({ kind, id, name, mode });
+    out.set(path, f);
+  };
+  projects.forEach((p) => add(p.folder, "project", p.id, p.name, p.mode));
+  automations.forEach((x) => add(x.folder, "automation", x.id, x.name, x.mode));
+  chats.forEach((c) => add(c.folder, "chat", c.id, c.title, c.mode ?? "read"));
+  add("~/Desktop/Mi vault", "app", "openblocks", "OpenBlocks", "");
+  add("~/Documents/spaces", "app", "spaces", "Spaces", "");
+  return [...out.values()];
+};
 const llama: any = {
   url: "http://127.0.0.1:9931",
   up: true,
@@ -185,6 +213,9 @@ export const mock = {
         ];
       case "mcp_list":
         return servers;
+      case "mcp_toggle":
+        servers.forEach((s) => s.name === a.name && (s.enabled = a.enabled));
+        return null;
       case "mcp_hub_tools":
         return [
           { name: "brain__search_knowledge", description: "[brain] Búsqueda híbrida en el vault y las fuentes" },
@@ -418,6 +449,19 @@ export const mock = {
       case "settings_set":
         settings = a.value;
         return null;
+      case "permissions_list":
+        return { os: "macos", system: perms, folders: folderList() };
+      case "permissions_request": {
+        const p = perms.find((x) => x.id === a.id);
+        if (p) Object.assign(p, { state: "granted", at: Date.now() });
+        return "granted";
+      }
+      case "permissions_folder_mode": {
+        const list: any[] = a.kind === "chat" ? chats : a.kind === "project" ? projects : automations;
+        const x = list.find((y) => y.id === a.id);
+        if (x) Object.assign(x, a.mode ? { mode: a.mode } : { folder: "", mode: "read" });
+        return null;
+      }
       case "app_info":
         return { version: "0.1.3", os: "macos", arch: "aarch64", data_dir: "~/.workstudio", workspace: "~/.workstudio/workspace", shell: "/bin/zsh" };
       default:

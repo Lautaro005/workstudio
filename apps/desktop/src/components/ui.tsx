@@ -62,12 +62,12 @@ export function Glyph({ icon, color, className = "", style }: { icon: string; co
 
 export function Logo({ size = 30 }: { size?: number }) {
   return (
-    <svg className="brand-mark" width={size} height={size} viewBox="0 0 1024 1024" aria-hidden>
-      <rect x="64" y="64" width="896" height="896" rx="216" fill="#C2410C" />
-      <rect x="224" y="224" width="264" height="264" rx="64" fill="#FAF7F2" />
-      <rect x="536" y="224" width="264" height="264" rx="64" fill="#CA8A04" />
-      <rect x="224" y="536" width="264" height="264" rx="64" fill="#3F6212" />
-      <rect x="536" y="536" width="264" height="264" rx="132" fill="#FAF7F2" fillOpacity="0.92" />
+    <svg className="brand-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden>
+      <rect width="32" height="32" rx="7" fill="#f04e14" />
+      <rect x="6.5" y="6.5" width="8.5" height="8.5" rx="2" fill="#fff" />
+      <rect x="17" y="6.5" width="8.5" height="8.5" rx="2" fill="#111" />
+      <rect x="6.5" y="17" width="8.5" height="8.5" rx="2" fill="#111" />
+      <circle cx="21.25" cy="21.25" r="4.25" fill="#fff" />
     </svg>
   );
 }

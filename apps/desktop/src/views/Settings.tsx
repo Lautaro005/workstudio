@@ -7,10 +7,12 @@ import { useStore } from "../lib/store";
 import { CopyLine, Glyph, Switch } from "../components/ui";
 import { reveal, openUrl } from "../lib/open";
 import { useT } from "../lib/i18n";
+import { Permissions } from "./Permissions";
 
 const SECTIONS = [
   ["general", "General"],
   ["notifications", "Notificaciones"],
+  ["permissions", "Permisos"],
   ["apps", "Apps"],
   ["chat", "Chat"],
   ["models", "Modelos"],
@@ -433,7 +435,7 @@ export function Settings() {
       <div className="settings">
         <nav className="settings-nav">
           {SECTIONS.map(([k, l]) => (
-            <button key={k} className={`nav-item ${sec === k ? "active" : ""}`} onClick={() => setSec(k)}>
+            <button key={k} className={`nav-item ${sec === k ? "active" : ""}`} aria-current={sec === k ? "true" : undefined} onClick={() => setSec(k)}>
               {t(l)}
             </button>
           ))}
@@ -459,7 +461,7 @@ export function Settings() {
                   ))}
                 </div>
               </Row>
-              <Row title="Tema" sub="Claro (tierra), oscuro (carbón) o el del sistema.">
+              <Row title="Tema" sub="Claro, oscuro o el de tu sistema.">
                 <div className="seg">
                   {(
                     [
@@ -496,6 +498,7 @@ export function Settings() {
               </Row>
             </section>
           )}
+          {sec === "permissions" && <Permissions />}
           {sec === "apps" && <AppsSettings />}
           {sec === "chat" && <ChatSettings />}
           {sec === "models" && <ModelsSettings />}

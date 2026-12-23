@@ -263,7 +263,7 @@ function RemotePanel() {
             </div>
             {test &&
               (test.ok ? (
-                <div className="small" style={{ color: "var(--olive-ink)", display: "flex", gap: 6, alignItems: "center" }}>
+                <div className="small" style={{ color: "var(--ink)", display: "flex", gap: 6, alignItems: "center" }}>
                   <CircleCheck size={14} /> {t("Funciona: respondió con {n} herramientas.", { n: test.tools })}
                 </div>
               ) : (

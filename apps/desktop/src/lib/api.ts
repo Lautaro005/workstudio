@@ -261,4 +261,12 @@ export type Automation = {
   runs: number;
   next_run?: number | null;
 };
+/** Settings → Permissions. */
+export type FolderUse = { kind: "chat" | "project" | "automation" | "app" | string; id: string; name: string; mode: "read" | "edit" | "" | string };
+export type FolderAccess = { path: string; guard: string; used_by: FolderUse[] };
+export type PermissionReport = {
+  os: string;
+  system: { id: string; state: "granted" | "denied" | "unknown" | "not_needed" | string; at: number }[];
+  folders: FolderAccess[];
+};
 export type OpenCueAgent = { id: string; name: string };

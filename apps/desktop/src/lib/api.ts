@@ -202,6 +202,8 @@ export type Chat = {
   ctx_used?: number;
   ctx_window?: number;
   ctx_auto?: number;
+  ctx_parts?: Record<string, number>;
+  ctx_real?: boolean;
   /** How a local model answers in this chat (see ChatParams). */
   params?: ChatParams;
 };
@@ -222,7 +224,8 @@ export type ChatParams = {
 export const isDefaultParams = (p?: ChatParams | null) => !p || Object.entries(p).every(([k, v]) => v == null || v === "" || (k === "no_tools" && v === false));
 /** How full a model's context is, in tokens. `auto`: from how many tokens the conversation gets
  * summarized (local models); 0 = never (Claude Code, Codex and Gemini keep their own context). */
-export type Usage = { used: number; window: number; auto?: number };
+/** How full the context is. `parts` add up to `used`; `real`: the model reported the total. */
+export type Usage = { used: number; window: number; auto?: number; parts?: Record<string, number>; real?: boolean };
 export type IndexedArtifact = { chat: string; chat_title: string; project: string; updated: number; id: string; kind: string; title: string; language: string; versions: number; size: number; preview: string };
 export type ChatSummary = { id: string; title: string; updated: number; model: string; project?: string };
 export type Project = {

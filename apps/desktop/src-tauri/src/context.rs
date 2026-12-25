@@ -7,7 +7,7 @@
 //! and a ring in the composer shows how full the context is. A single message that can't fit even
 //! alone is not sent: the user gets a plain explanation instead.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -150,6 +150,86 @@ pub fn cloud_window(kind: &str, model: &str) -> usize {
     }
 }
 
+/// What takes up the context, in tokens: "messages", "files" (attached or from the project),
+/// "artifacts", "summary", "tools", "skills", "instructions" and "cli" (what Claude Code adds
+/// on its own, its tools included).
+pub type Parts = BTreeMap<String, usize>;
+
+/// How full the context is on an answer: what the composer's ring and its panel show.
+#[derive(serde::Serialize, Clone, Debug, Default, PartialEq)]
+pub struct Usage {
+    pub used: usize,
+    pub window: usize,
+    /// From how many tokens the conversation gets summarized; 0 = never.
+    pub auto: usize,
+    /// They add up to `used`.
+    pub parts: Parts,
+    /// `used` is what the model reported, not WorkStudio's estimate.
+    pub real: bool,
+}
+
+impl Usage {
+    /// `sizes` are the blocks inside the system prompt ([`crate::prompt::sizes`]), `system` the
+    /// whole of it, `tools` the tool definitions, `convo` the conversation with the new message
+    /// and `files` the attachments inside it.
+    pub fn new(
+        (window, auto): (usize, usize),
+        mut sizes: Parts,
+        system: usize,
+        tools: usize,
+        convo: usize,
+        files: usize,
+    ) -> Usage {
+        let files = files.min(convo);
+        let blocks: usize = sizes.values().sum();
+        for (k, n) in [
+            ("instructions", system.saturating_sub(blocks)),
+            ("tools", tools),
+            ("messages", convo - files),
+            ("files", files),
+        ] {
+            *sizes.entry(k.into()).or_default() += n;
+        }
+        sizes.retain(|_, n| *n > 0);
+        Usage {
+            used: sizes.values().sum(),
+            window,
+            auto,
+            parts: sizes,
+            real: false,
+        }
+    }
+
+    /// Adds what Claude Code took on its own in the previous answer, until this one reports it,
+    /// so the ring doesn't drop and jump back on every message.
+    pub fn expect_cli(&mut self, cli: usize) {
+        self.parts.remove("tools");
+        self.parts.insert("cli".into(), cli);
+        self.used = self.parts.values().sum();
+    }
+
+    /// Takes the total the model reported: what WorkStudio didn't send is the CLI's own prompt
+    /// and tools.
+    pub fn measured(&mut self, total: usize) {
+        self.parts.remove("cli");
+        self.parts.remove("tools");
+        let ours: usize = self.parts.values().sum();
+        if total >= ours {
+            self.parts.insert("cli".into(), total - ours);
+        } else {
+            // The estimate was high: shrink every part alike.
+            for n in self.parts.values_mut() {
+                *n = *n * total / ours;
+            }
+            let rest = total - self.parts.values().sum::<usize>();
+            *self.parts.entry("messages".into()).or_default() += rest;
+        }
+        self.parts.retain(|_, n| *n > 0);
+        self.used = total;
+        self.real = true;
+    }
+}
+
 /// The words for "thousand tokens", rounded: 16384 → "16".
 pub fn k(n: usize) -> String {
     let v = n as f32 / 1000.0;
@@ -278,6 +358,28 @@ mod tests {
         assert_eq!(k(16_384), "16");
         assert_eq!(k(8_192), "8.2");
         assert!(clip(&"x".repeat(1000), 10).chars().count() < 60);
+    }
+
+    #[test]
+    fn the_parts_add_up_to_what_is_used() {
+        let sum = |u: &Usage| u.parts.values().sum::<usize>();
+        let sizes = Parts::from([("tools".into(), 100), ("files".into(), 200)]);
+        let mut u = Usage::new((16_384, 13_107), sizes, 1_000, 500, 900, 300);
+        assert_eq!((u.used, sum(&u)), (2_400, 2_400));
+        assert_eq!(u.parts["instructions"], 700);
+        assert_eq!(u.parts["tools"], 600);
+        assert_eq!(u.parts["files"], 500);
+        assert_eq!(u.parts["messages"], 600);
+        assert!(!u.parts.contains_key("summary") && !u.real);
+        u.expect_cli(4_000);
+        assert_eq!((u.used, sum(&u)), (5_800, 5_800));
+        u.measured(9_000);
+        assert_eq!((u.used, sum(&u), u.real), (9_000, 9_000, true));
+        assert_eq!(u.parts["cli"], 7_200);
+        // Less than estimated: everything still adds up.
+        u.measured(1_001);
+        assert_eq!((u.used, sum(&u)), (1_001, 1_001));
+        assert!(!u.parts.contains_key("cli"));
     }
 
     #[test]

@@ -84,6 +84,9 @@ pub struct Chat {
     /// From how many tokens the conversation gets summarized (autocompact); 0 = never (the
     /// models behind Claude Code, Codex and Gemini).
     pub ctx_auto: usize,
+    /// What `ctx_used` is made of, and whether the model reported it (else it's an estimate).
+    pub ctx_parts: crate::context::Parts,
+    pub ctx_real: bool,
     /// Settings for local models (Ollama and llama.cpp) in this chat: thinking, sampling, tools.
     pub params: Params,
 }
@@ -808,6 +811,7 @@ struct Run {
     /// Provider ids of the tools, in the same order, to match results to them.
     tool_ids: Vec<String>,
     notice: String,
+    usage: crate::context::Usage,
 }
 
 fn clean_tool(name: &str) -> String {
@@ -881,6 +885,13 @@ impl Run {
             self.emit("tool_done", &json!({"i": i, "ok": ok}).to_string());
         }
     }
+    /// The context this answer takes, for the composer's ring and its panel.
+    fn usage(&mut self, u: crate::context::Usage) {
+        if let Ok(t) = serde_json::to_string(&u) {
+            self.emit("usage", &t);
+        }
+        self.usage = u;
+    }
     fn notice(&mut self, t: &str) {
         self.notice = t.to_string();
         self.emit("notice", t);
@@ -950,17 +961,57 @@ struct Job {
     params: Params,
 }
 
-/// The whole conversation as one prompt, for the runners that take a single message.
-fn transcript(c: &Chat, latest: &Msg) -> String {
-    let en = crate::settings::english();
-    let mut hist = String::new();
+/// How much of a long conversation goes in a single prompt, in characters (the end of it).
+const TRANSCRIPT_MAX: usize = 120_000;
+
+/// Goes in the prompt: not an error and not empty.
+fn usable(m: &Msg) -> bool {
+    !m.error && !(m.text.trim().is_empty() && m.files.is_empty())
+}
+
+/// The messages that aren't in the summary yet.
+fn unsummarized(c: &Chat) -> &[Msg] {
     let from = if c.summary.trim().is_empty() {
         0
     } else {
         c.summary_upto.min(c.messages.len())
     };
-    for m in &c.messages[from..] {
-        if m.error || (m.text.trim().is_empty() && m.files.is_empty()) {
+    &c.messages[from..]
+}
+
+/// The characters of `content` (a message as the model reads it) that are its attachments.
+fn attached_chars(m: &Msg, content: &str) -> usize {
+    if m.files.is_empty() {
+        return 0;
+    }
+    content
+        .chars()
+        .count()
+        .saturating_sub(m.text.trim().chars().count())
+}
+
+/// About how many tokens of [`transcript`] are attachments.
+fn transcript_files(c: &Chat, latest: &Msg) -> usize {
+    let mut files = attached_chars(latest, &user_content(latest));
+    let mut left = TRANSCRIPT_MAX;
+    for m in unsummarized(c).iter().rev().filter(|m| usable(m)) {
+        let text = history_text(m);
+        // Attachments are at the end of their message, the part that stays when it's cut.
+        files += attached_chars(m, &text).min(left);
+        left = left.saturating_sub(text.chars().count());
+        if left == 0 {
+            break;
+        }
+    }
+    (files * 2).div_ceil(7)
+}
+
+/// The whole conversation as one prompt, for the runners that take a single message.
+fn transcript(c: &Chat, latest: &Msg) -> String {
+    let en = crate::settings::english();
+    let mut hist = String::new();
+    for m in unsummarized(c) {
+        if !usable(m) {
             continue;
         }
         let who = if m.role == "user" {
@@ -985,8 +1036,8 @@ fn transcript(c: &Chat, latest: &Msg) -> String {
     }
     // Keep the end of long conversations.
     let chars: Vec<char> = hist.chars().collect();
-    if chars.len() > 120_000 {
-        hist = chars[chars.len() - 120_000..].iter().collect();
+    if chars.len() > TRANSCRIPT_MAX {
+        hist = chars[chars.len() - TRANSCRIPT_MAX..].iter().collect();
     }
     let now = user_content(latest);
     if hist.is_empty() {
@@ -1125,6 +1176,16 @@ fn run_claude(run: &mut Run, job: &Job) -> anyhow::Result<()> {
             "stream_event" => {
                 let ev = &v["event"];
                 match ev["type"].as_str().unwrap_or("") {
+                    // The first request is this conversation with Claude Code's own prompt and
+                    // tools; the next ones add what the tools answered, which isn't kept.
+                    "message_start" if !run.usage.real => {
+                        let total = prompt_tokens(&ev["message"]["usage"]);
+                        if total > 0 && run.usage.window > 0 {
+                            let mut u = run.usage.clone();
+                            u.measured(total);
+                            run.usage(u);
+                        }
+                    }
                     "content_block_start" => {
                         let b = &ev["content_block"];
                         if b["type"] == "tool_use" || b["type"] == "server_tool_use" {
@@ -1194,6 +1255,18 @@ fn run_claude(run: &mut Run, job: &Job) -> anyhow::Result<()> {
         anyhow::bail!(last_lines(&err, "Claude Code"));
     }
     Ok(())
+}
+
+/// The tokens Claude read in a request: new, written to the cache and read from it.
+fn prompt_tokens(usage: &Value) -> usize {
+    [
+        "input_tokens",
+        "cache_creation_input_tokens",
+        "cache_read_input_tokens",
+    ]
+    .iter()
+    .filter_map(|k| usage[k].as_u64())
+    .sum::<u64>() as usize
 }
 
 fn last_lines(err: &str, who: &str) -> String {
@@ -1950,9 +2023,6 @@ struct Fitted {
     system: String,
     history: Vec<(String, String)>,
     window: usize,
-    used: usize,
-    /// From how many tokens the next message triggers a summary.
-    auto: usize,
     compact: Option<(String, usize)>,
 }
 
@@ -1991,15 +2061,19 @@ fn fit_local(
     latest: &Msg,
     // The model's window and how many tokens its tool definitions take.
     (win, tool_tokens): (crate::context::Window, usize),
-    build: &dyn Fn(&str, usize, usize) -> String,
+    build: &dyn Fn(&str, usize, usize) -> (String, crate::context::Parts),
 ) -> anyhow::Result<Fitted> {
-    use crate::context::{self, tokens};
+    use crate::context::{self, tokens, Usage};
     let window = win.n;
     // Room for the answer, and for the current artifacts and the project's files in the prompt.
     let reserve = (window / 5).clamp(768, 8_192);
     let mut art_budget = (window / 4).max(600);
     let mut know_budget = window / 4;
-    let latest_t = tokens(&user_content(latest));
+    // A message in tokens, and how many of them are its attachments.
+    let attached = |m: &Msg, text: &str| (attached_chars(m, text) * 2).div_ceil(7);
+    let latest_text = user_content(latest);
+    let latest_t = tokens(&latest_text);
+    let latest_files = attached(latest, &latest_text);
     let n = prior.messages.len();
     let mut summary = prior.summary.clone();
     let mut upto = if summary.trim().is_empty() {
@@ -2007,17 +2081,22 @@ fn fit_local(
     } else {
         prior.summary_upto.min(n)
     };
-    let mut sys = build(&summary, art_budget, know_budget);
+    let (mut sys, mut sizes) = build(&summary, art_budget, know_budget);
     let fixed = |sys: &str| tokens(sys) + tool_tokens + latest_t + reserve;
     let auto = window - reserve;
     if fixed(&sys) > window {
-        let bare = fixed(&build("", 0, 0));
+        let (bare_sys, bare_sizes) = build("", 0, 0);
+        let bare = fixed(&bare_sys);
         let need = bare - reserve;
         if need > window {
-            run.emit(
-                "usage",
-                &json!({"used": need, "window": window, "auto": auto}).to_string(),
-            );
+            run.usage(Usage::new(
+                (window, auto),
+                bare_sizes,
+                tokens(&bare_sys),
+                tool_tokens,
+                latest_t,
+                latest_files,
+            ));
             anyhow::bail!(context::too_long(model, need, win, kind == "llamacpp"));
         }
         // The summary, the artifacts or the project's files are what's too big: share what's
@@ -2027,9 +2106,8 @@ fn fit_local(
         let room = room.saturating_sub(tokens(&summary));
         know_budget = know_budget.min(room * 3 / 5);
         art_budget = art_budget.min(room - know_budget);
-        sys = build(&summary, art_budget, know_budget);
+        (sys, sizes) = build(&summary, art_budget, know_budget);
     }
-    let usable = |m: &Msg| !m.error && !(m.text.trim().is_empty() && m.files.is_empty());
     let hist_of = |from: usize| -> Vec<(String, String)> {
         prior.messages[from..]
             .iter()
@@ -2083,7 +2161,7 @@ fn fit_local(
         upto = keep_from;
         run.notice(context::notice(ok));
         compact = Some((summary.clone(), upto));
-        sys = build(&summary, art_budget, know_budget);
+        (sys, sizes) = build(&summary, art_budget, know_budget);
         history = hist_of(upto);
         // Still too big (a huge last answer): drop from the oldest kept.
         let budget = window.saturating_sub(fixed(&sys));
@@ -2095,17 +2173,26 @@ fn fit_local(
     while history.first().map(|h| h.0 != "user").unwrap_or(false) {
         history.remove(0);
     }
-    let used = fixed(&sys) - reserve + size(&history);
-    run.emit(
-        "usage",
-        &json!({"used": used, "window": window, "auto": auto}).to_string(),
-    );
+    // `history` is the end of the usable messages.
+    let files: usize = prior.messages[upto..]
+        .iter()
+        .rev()
+        .filter(|m| usable(m))
+        .zip(history.iter().rev())
+        .map(|(m, (_, text))| attached(m, text))
+        .sum();
+    run.usage(Usage::new(
+        (window, auto),
+        sizes,
+        tokens(&sys),
+        tool_tokens,
+        latest_t + size(&history),
+        latest_files + files,
+    ));
     Ok(Fitted {
         system: sys,
         history,
         window,
-        used,
-        auto,
         compact,
     })
 }
@@ -2345,11 +2432,11 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
             tools: Vec::new(),
             tool_ids: Vec::new(),
             notice: String::new(),
+            usage: Default::default(),
         };
         let (kind, name) = model.split_once(':').unwrap_or((model.as_str(), ""));
         let prompt = transcript(&prior, &latest);
         let mut compacted: Option<(String, usize)> = None;
-        let mut ctx_usage = (0usize, 0usize, 0usize);
         let mut fit_error: Option<anyhow::Error> = None;
         let res = if !agent.is_empty() {
             run_opencue(&mut run, &agent, &prompt)
@@ -2416,7 +2503,7 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
                     .map(|m| m.text.as_str()),
             );
             let build = |summary: &str, art_budget: usize, know_budget: usize| {
-                crate::prompt::build(&crate::prompt::Ctx {
+                let ctx = crate::prompt::Ctx {
                     summary,
                     artifacts: &arts,
                     artifact_budget: art_budget,
@@ -2434,7 +2521,8 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
                     knowledge: &knowledge,
                     agents: &agents,
                     client: &client,
-                })
+                };
+                (crate::prompt::build(&ctx), crate::prompt::sizes(&ctx))
             };
             let local = matches!(kind, "ollama" | "llamacpp");
             let mut history = Vec::new();
@@ -2466,7 +2554,6 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
                         if let Some(cmp) = f.compact {
                             compacted = Some(cmp);
                         }
-                        ctx_usage = (f.used, f.window, f.auto);
                         f.system
                     }
                     Err(e) => {
@@ -2475,16 +2562,22 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
                     }
                 }
             } else {
-                let sys = build(&prior.summary, 30_000, 34_000);
+                let (sys, sizes) = build(&prior.summary, 30_000, 34_000);
                 // Claude Code, Codex and Gemini keep their own context: only show how full it is.
                 let window = crate::context::cloud_window(kind, name);
                 if window > 0 {
-                    let used = crate::context::tokens(&sys) + crate::context::tokens(&prompt);
-                    run.emit(
-                        "usage",
-                        &json!({"used": used, "window": window, "auto": 0}).to_string(),
+                    let mut u = crate::context::Usage::new(
+                        (window, 0),
+                        sizes,
+                        crate::context::tokens(&sys),
+                        0,
+                        crate::context::tokens(&prompt),
+                        transcript_files(&prior, &latest),
                     );
-                    ctx_usage = (used, window, 0);
+                    if kind == "claude" && prior.ctx_real && prior.model.starts_with("claude:") {
+                        u.expect_cli(prior.ctx_parts.get("cli").copied().unwrap_or(0));
+                    }
+                    run.usage(u);
                 }
                 sys
             };
@@ -2553,10 +2646,12 @@ pub fn send(app: AppHandle, o: SendOpts) -> anyhow::Result<String> {
                 saved.summary = sum;
                 saved.summary_upto = upto;
             }
-            if ctx_usage.1 > 0 {
-                saved.ctx_used = ctx_usage.0;
-                saved.ctx_window = ctx_usage.1;
-                saved.ctx_auto = ctx_usage.2;
+            if run.usage.window > 0 {
+                saved.ctx_used = run.usage.used;
+                saved.ctx_window = run.usage.window;
+                saved.ctx_auto = run.usage.auto;
+                saved.ctx_parts = run.usage.parts.clone();
+                saved.ctx_real = run.usage.real;
             }
             saved.updated = now();
             save(&saved);
@@ -2649,6 +2744,38 @@ mod model_tests {
             .map(|(id, _)| id.as_str())
             .collect();
         assert_eq!(v[0], "gpt-6.1-sol");
+    }
+
+    #[test]
+    fn attachments_are_counted_apart_from_the_text() {
+        let f = std::env::temp_dir().join(format!("ws-att-{}.txt", std::process::id()));
+        std::fs::write(&f, "x".repeat(7_000)).unwrap();
+        let msg = |text: &str, file: bool| Msg {
+            role: "user".into(),
+            text: text.into(),
+            files: file
+                .then(|| Attachment {
+                    name: "a.txt".into(),
+                    path: f.to_string_lossy().into_owned(),
+                    kind: "text".into(),
+                    size: 7_000,
+                })
+                .into_iter()
+                .collect(),
+            ..Default::default()
+        };
+        let mut c = Chat::default();
+        assert_eq!(transcript_files(&c, &msg("hola", false)), 0);
+        let one = transcript_files(&c, &msg("hola", true));
+        assert!((2_000..2_100).contains(&one), "{one}");
+        c.messages = vec![msg("antes", true)];
+        assert_eq!(transcript_files(&c, &msg("hola", true)), one * 2);
+        // Cut out by newer, longer messages: it isn't in the prompt any more.
+        c.messages.push(msg(&"y".repeat(TRANSCRIPT_MAX), false));
+        assert_eq!(transcript_files(&c, &msg("hola", false)), 0);
+        let _ = std::fs::remove_file(&f);
+        let u = json!({"input_tokens": 3, "cache_creation_input_tokens": 4000, "cache_read_input_tokens": 9000, "output_tokens": 1});
+        assert_eq!(prompt_tokens(&u), 13_003);
     }
 
     #[test]

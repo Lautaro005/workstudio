@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.15 — 2026-12-25
+
+- **See what takes up the context.** Click the ring next to the model: a bar and a short list show how many tokens go to
+  messages, files, artifacts, tools, skills, instructions and the summary of older messages, what is kept for the answer
+  and what is free, and from how many tokens the conversation gets summarized. With Claude Code the total is now the one
+  Claude reports, with its own instructions and tools included; everywhere else the panel says it is an estimate.
+- **OpenBlocks can open in its own app.** Settings → Apps said "Always in WorkStudio" for people who had added OpenBlocks
+  from OpenBlocks' own settings: that entry, written for older versions, replaced WorkStudio's whole one. An entry in
+  `~/.workstudio/apps.json` with the id of a built-in app now changes only the fields it fills in.
+
 ## 0.1.14 — 2026-12-23
 
 - **New design.** WorkStudio is now a patch bay: on Home each app is a module with its state, and a cable plugs it into

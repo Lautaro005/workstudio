@@ -1,7 +1,10 @@
 //! The apps WorkStudio knows. The three of the family ship inside the binary
-//! (`catalog/apps.json`); anything the user adds lives in `~/.workstudio/apps.json` and wins by id.
+//! (`catalog/apps.json`); anything the user adds lives in `~/.workstudio/apps.json`. An entry there
+//! with the id of a built-in app changes only the fields it fills in: the rest keeps coming from
+//! the built-in one, so an entry written for an older version doesn't hide what is new.
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::BTreeMap;
 
 const BUILTIN: &str = include_str!("../../../../catalog/apps.json");
@@ -175,7 +178,38 @@ fn read_user() -> CatalogFile {
         .unwrap_or_default()
 }
 
+/// Nothing filled in: `""`, `[]`, `null`, or an object with only that.
+fn is_blank(v: &Value) -> bool {
+    match v {
+        Value::Null => true,
+        Value::String(s) => s.trim().is_empty(),
+        Value::Array(a) => a.is_empty(),
+        Value::Object(o) => o.values().all(is_blank),
+        _ => false,
+    }
+}
+
+/// The built-in entry with the fields the user's one fills in. OpenBlocks, for example, writes an
+/// entry of its own that doesn't say how to open its window.
+fn overlay(base: &AppDef, user: &AppDef) -> AppDef {
+    let (Ok(mut out), Ok(Value::Object(over))) =
+        (serde_json::to_value(base), serde_json::to_value(user))
+    else {
+        return base.clone();
+    };
+    for (k, v) in over {
+        if k != "builtin" && !is_blank(&v) {
+            out[k] = v;
+        }
+    }
+    serde_json::from_value(out).unwrap_or_else(|_| base.clone())
+}
+
 pub fn apps() -> Vec<AppDef> {
+    with_user(read_user().apps)
+}
+
+fn with_user(user: Vec<AppDef>) -> Vec<AppDef> {
     let builtin: CatalogFile = serde_json::from_str(BUILTIN).expect("catalog/apps.json is valid");
     let mut out: Vec<AppDef> = builtin
         .apps
@@ -185,12 +219,12 @@ pub fn apps() -> Vec<AppDef> {
             a
         })
         .collect();
-    for a in read_user().apps {
+    for a in user {
         if a.id.is_empty() {
             continue;
         }
-        if let Some(slot) = out.iter_mut().find(|b| b.id == a.id) {
-            *slot = AppDef { builtin: true, ..a };
+        if let Some(slot) = out.iter_mut().find(|b| b.id == a.id && b.builtin) {
+            *slot = overlay(slot, &a);
         } else {
             out.push(a);
         }
@@ -298,6 +332,31 @@ mod tests {
         assert!(apps.iter().any(|a| a.id == "opencue"));
         assert!(apps.iter().any(|a| a.id == "lumina"));
         assert!(super::clis().iter().any(|c| c.id == "claude"));
+    }
+
+    /// The entry OpenBlocks writes ("Agregar a WorkStudio") has no `open`: it used to replace the
+    /// built-in one whole and Settings → Apps said "Siempre en WorkStudio".
+    #[test]
+    fn a_user_entry_only_changes_what_it_fills_in() {
+        let user: Vec<AppDef> = serde_json::from_str(
+            r#"[{"id": "openblocks", "name": "OpenBlocks", "tagline": "Mis notas", "kind": "web",
+                 "start": {"unix": "ob serve", "windows": "ob serve"}, "open": {"unix": "", "windows": ""}},
+                {"id": "mia", "name": "Mía", "kind": "cli"}]"#,
+        )
+        .unwrap();
+        let apps = with_user(user);
+        let ob = apps.iter().find(|a| a.id == "openblocks").unwrap();
+        assert_eq!(ob.open.here(), "openblocks");
+        assert_eq!(ob.start.here(), "ob serve");
+        assert_eq!(ob.tagline, "Mis notas");
+        assert!(ob.builtin && ob.mcp.is_some());
+        let mine = apps.iter().find(|a| a.id == "mia").unwrap();
+        assert!(!mine.builtin && mine.open.here().is_empty());
+        // Every web app of the family can open in its own window.
+        for id in ["brain", "lumina", "openblocks", "spaces"] {
+            let a = apps.iter().find(|a| a.id == id).unwrap();
+            assert!(!a.open.here().is_empty(), "{id}");
+        }
     }
 
     #[test]

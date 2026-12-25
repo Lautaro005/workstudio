@@ -35,41 +35,92 @@ export function PillIcon({ p, size = 15 }: { p: Pill; size?: number }) {
 /** Tokens in short: 12345 → "12k", 8192 → "8.2k", 1048576 → "1M". */
 export const kTokens = (n: number) => (n >= 1_000_000 ? +(n / 1_000_000).toFixed(1) + "M" : n >= 10_000 ? Math.round(n / 1000) + "k" : (n / 1000).toFixed(1) + "k");
 
-/** How full the model's context is. Hovering (or focusing) it shows used / total and when the
- * conversation gets summarized (autocompact). */
-export function ContextMeter({ used, window, auto }: { used: number; window: number; auto?: number }) {
+/** What can take up the context: its name and what it covers. */
+const CTX_PARTS: Record<string, [string, string]> = {
+  messages: ["Mensajes", "Lo que se dijo en este chat, con tu último mensaje"],
+  files: ["Archivos", "Los que adjuntaste y los del proyecto"],
+  artifacts: ["Artefactos", "La versión actual de cada uno"],
+  summary: ["Resumen", "Los mensajes viejos, ya resumidos"],
+  tools: ["Herramientas", "Las de las apps y la web que tenés prendidas"],
+  cli: ["Claude Code y herramientas", "Las instrucciones propias de Claude Code y las herramientas"],
+  skills: ["Skills", "Las prendidas y la lista de las disponibles"],
+  instructions: ["Instrucciones", "Cómo responder, tus preferencias y las del proyecto"],
+};
+const CLI_NAME: Record<string, string> = { claude: "Claude Code", codex: "Codex", gemini: "Gemini" };
+
+/** How full the model's context is. A click opens what takes it up, what is kept for the answer,
+ * what is free and when the conversation gets summarized (autocompact). */
+export function ContextMeter({ usage, kind }: { usage: Usage; kind: string }) {
   const t = useT();
+  const pop = usePopover();
+  const btn = useRef<HTMLButtonElement>(null);
+  const place = useMenuPlace(pop.open, btn, true, 296);
+  const { used, window, auto, real } = usage;
   const pct = Math.max(0, Math.min(1, used / Math.max(1, window)));
   const r = 6.5;
   const c = 2 * Math.PI * r;
   // Older chats saved no threshold: a local model's is the window minus the room for the answer.
   const at = auto ?? window - Math.min(8192, Math.max(768, Math.floor(window / 5)));
   const level = pct > 0.85 ? "high" : pct > 0.6 ? "mid" : "low";
-  const atPct = Math.round((at / Math.max(1, window)) * 100);
+  const share = (n: number) => {
+    const p = (n / Math.max(1, window)) * 100;
+    return p > 0 && p < 1 ? "<1%" : `${Math.round(p)}%`;
+  };
   const label = t("Contexto: {u} de {w} tokens ({p}%)", { u: kTokens(used), w: kTokens(window), p: Math.round(pct * 100) });
+  const parts = Object.entries(usage.parts ?? {})
+    .filter(([k, n]) => n > 0 && CTX_PARTS[k])
+    .sort((a, b) => b[1] - a[1]);
+  const reserve = at > 0 ? Math.max(0, Math.min(window - used, window - at)) : 0;
+  const free = Math.max(0, window - used - reserve);
+  // Past the window (a message that didn't fit), the bar is the message.
+  const width = (n: number) => `${(n / Math.max(window, used, 1)) * 100}%`;
+  const row = (key: string, name: string, n: number, hint?: string) => (
+    <li key={key} title={hint}>
+      <i className={`ctx-dot ctx-${key}`} />
+      <span className="ctx-name">{name}</span>
+      <span className="ctx-n">{kTokens(n)}</span>
+      <span className="ctx-p">{share(n)}</span>
+    </li>
+  );
   return (
-    <span className={`ctx-meter ${level}`} tabIndex={0} aria-label={label} role="img">
-      <svg width="18" height="18" viewBox="0 0 16 16">
-        <circle cx="8" cy="8" r={r} className="ctx-meter-track" />
-        <circle cx="8" cy="8" r={r} className="ctx-meter-fill" strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 8 8)" />
-      </svg>
-      <span className="ctx-pop" role="tooltip">
-        <span className="ctx-pop-title">{t("Ventana de contexto")}</span>
-        <span className="ctx-pop-nums">
-          <b>{used.toLocaleString()}</b> / {window.toLocaleString()} <span className="muted">tokens</span>
-          <span className="ctx-pop-pct">{Math.round(pct * 100)}%</span>
-        </span>
-        <span className="ctx-pop-bar">
-          <span className={`ctx-pop-fill ${level}`} style={{ width: `${pct * 100}%` }} />
-          {at > 0 && <span className="ctx-pop-mark" style={{ left: `${atPct}%` }} />}
-        </span>
-        <span className="ctx-pop-info">
-          {at > 0
-            ? t("Autocompact: al pasar {a} tokens ({ap}%) resumo los mensajes más viejos para seguir; lo reciente y los artefactos quedan enteros. El resto queda libre para la respuesta.", { a: kTokens(at), ap: atPct })
-            : t("Este modelo maneja su propio contexto: WorkStudio no resume la conversación. En chats muy largos le manda la parte más reciente.")}
-        </span>
-      </span>
-    </span>
+    <div className={`ctx-meter ${level}`} ref={pop.ref}>
+      <button ref={btn} type="button" className="ctx-btn" onClick={() => pop.setOpen(!pop.open)} aria-label={label} aria-haspopup="dialog" aria-expanded={pop.open} title={pop.open ? undefined : label}>
+        <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r={r} className="ctx-meter-track" />
+          <circle cx="8" cy="8" r={r} className="ctx-meter-fill" strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 8 8)" />
+        </svg>
+      </button>
+      {pop.open && (
+        <div className="popover ctx-pop" style={place} role="dialog" aria-label={t("En qué se usa el contexto")}>
+          <div className="ctx-pop-head">
+            <b>{t("Contexto")}</b>
+            <span>{t("{u} de {w} tokens", { u: kTokens(used), w: kTokens(window) })}</span>
+            <b className="ctx-pop-pct">{Math.round((used / Math.max(1, window)) * 100)}%</b>
+          </div>
+          <div className="ctx-bar" aria-hidden="true">
+            {parts.length > 0 ? parts.map(([k, n]) => <span key={k} className={`ctx-${k}`} style={{ width: width(n) }} />) : <span className="ctx-messages" style={{ width: width(used) }} />}
+            {reserve > 0 && <span className="ctx-reserve" style={{ width: width(reserve) }} />}
+          </div>
+          <ul className="ctx-list">
+            {parts.length > 0 ? parts.map(([k, n]) => row(k, t(CTX_PARTS[k][0]), n, t(CTX_PARTS[k][1]))) : row("messages", t("Usado"), used)}
+            {reserve > 0 && row("reserve", t("Reservado para la respuesta"), reserve)}
+            {row("free", t("Libre"), free)}
+          </ul>
+          <p className="ctx-pop-info">
+            {at > 0
+              ? t("Al pasar {a} tokens resumo los mensajes más viejos para seguir. Lo reciente y los artefactos quedan enteros.", { a: kTokens(at) })
+              : t("{name} maneja su propio contexto. En chats muy largos le mando la parte más reciente.", { name: CLI_NAME[kind] ?? kind })}{" "}
+            {parts.length === 0
+              ? t("El detalle aparece con tu próximo mensaje.")
+              : real
+                ? t("El total lo informa Claude Code; el reparto es estimado.")
+                : kind === "codex" || kind === "gemini"
+                  ? t("Es una estimación y no incluye lo que {name} suma por su cuenta.", { name: CLI_NAME[kind] })
+                  : t("Es una estimación.")}
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -530,7 +581,7 @@ export function Composer({
               ))}
           </div>
           <span className="spacer" />
-          {usage && usage.window > 0 && !draft.agent && <ContextMeter used={usage.used} window={usage.window} auto={usage.auto} />}
+          {usage && usage.window > 0 && !draft.agent && <ContextMeter usage={usage} kind={model.split(":")[0]} />}
           {!draft.agent && <ModelPicker models={models} value={model} onChange={onModel} loading={loadingModels} />}
           {!running && (
             <button type="button" className={`tool-btn mic ${speech.listening ? "on" : ""}`} onClick={toggleMic} aria-pressed={speech.listening} title={speech.listening ? t("Dejar de dictar") : speech.supported ? t("Dictar con el micrófono (reconocimiento de voz del sistema)") : t("Dictar con el micrófono (no disponible en esta ventana)")} aria-label={t("Dictar")}>

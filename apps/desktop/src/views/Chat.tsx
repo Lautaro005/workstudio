@@ -273,7 +273,7 @@ export function Chat() {
     : draft.folder
       ? t("Carpeta de trabajo: {name} ({mode})", { name: draft.folder.split(/[\\/]/).pop() ?? "", mode: draft.mode === "edit" ? t("edita") : t("solo lectura") })
       : "";
-  const usage = live?.usage ?? (chat?.ctx_window ? { used: chat.ctx_used ?? 0, window: chat.ctx_window, auto: chat.ctx_auto } : null);
+  const usage = live?.usage ?? (chat?.ctx_window ? { used: chat.ctx_used ?? 0, window: chat.ctx_window, auto: chat.ctx_auto, parts: chat.ctx_parts, real: chat.ctx_real } : null);
 
   const composer = (
     <Composer

@@ -307,7 +307,14 @@ fn project_section(c: &Ctx) -> String {
             p.instructions.trim()
         ));
     }
-    if !c.knowledge.is_empty() {
+    s.push_str(&knowledge_section(c));
+    s
+}
+
+/// The project's files, inside its section.
+fn knowledge_section(c: &Ctx) -> String {
+    let mut s = String::new();
+    if c.project.is_some() && !c.knowledge.is_empty() {
         s.push_str("\n\nProject knowledge — files the user added to the project. Use them as reference and say which file you used:\n");
         let mut budget = c.knowledge_budget.saturating_mul(7) / 2;
         for (name, text) in c.knowledge {
@@ -393,6 +400,22 @@ fn runtime_section(c: &Ctx) -> String {
         }
     ));
     format!("# Context\n\n{}", lines.join("\n"))
+}
+
+/// What the big blocks of the prompt take, in tokens, for the context panel of the composer. The
+/// rest of the prompt (rules, preferences, project instructions…) is what isn't here.
+pub fn sizes(c: &Ctx) -> crate::context::Parts {
+    [
+        ("tools", tools_section(c)),
+        ("skills", skills_section(c)),
+        ("files", knowledge_section(c)),
+        ("artifacts", artifacts_section(c)),
+        ("summary", summary_section(c)),
+    ]
+    .into_iter()
+    .filter(|(_, t)| !t.trim().is_empty())
+    .map(|(k, t)| (k.to_string(), crate::context::tokens(t.trim())))
+    .collect()
 }
 
 /// The whole system prompt.
@@ -509,6 +532,10 @@ mod tests {
         assert!(p.contains("<p>hola</p>"));
         assert!(p.contains("Earlier in this conversation"));
         assert!(p.contains("mode=\"patch\""));
+        let z = sizes(&c);
+        assert!(z["artifacts"] > 0 && z["summary"] > 0);
+        assert!(!z.contains_key("files") && !z.contains_key("skills"));
+        assert!(z.values().sum::<usize>() < crate::context::tokens(&p));
         // Too big for the budget: only named.
         c.artifact_budget = 1;
         assert!(!build(&c).contains("<p>hola</p>"));

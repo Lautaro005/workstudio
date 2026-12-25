@@ -137,6 +137,8 @@ HTTP servers you add are passed next to it, as they are. The servers it carries:
 - **Autocompact** (`src-tauri/src/context.rs`, `chat::fit_local`): Ollama and llama.cpp models run with their real
   window (Ollama's `num_ctx`, up to 16k; llama.cpp's `/props`); when the conversation doesn't fit, the same model
   summarizes the oldest messages (`Chat.summary`, `summary_upto`), the user gets a notice and the composer a context ring.
+  A click on the ring opens what takes up the context (`context::Usage`, `prompt::sizes`): the parts are estimated and
+  add up to the total, which for Claude Code is the one its first request reports.
 - **System prompt**: built in `src-tauri/src/prompt.rs` from ordered sections (identity, answering rules, artifacts,
   only the tools that are on, agents, your personal instructions, project, skills, folder, files, and the runtime
   context last so the prefix can be cached).
@@ -144,7 +146,8 @@ HTTP servers you add are passed next to it, as they are. The servers it carries:
 ### Adding an app
 
 New apps of the family go in [`catalog/apps.json`](catalog/apps.json) (shipped inside WorkStudio). For one of your
-own, add an entry like this to the `apps` list of `~/.workstudio/apps.json`; it wins by `id`:
+own, add an entry like this to the `apps` list of `~/.workstudio/apps.json` (with the `id` of a built-in app, it changes
+only the fields it fills in):
 
 ```json
 {

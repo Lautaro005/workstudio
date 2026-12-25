@@ -2769,7 +2769,9 @@ mod model_tests {
         let one = transcript_files(&c, &msg("hola", true));
         assert!((2_000..2_100).contains(&one), "{one}");
         c.messages = vec![msg("antes", true)];
-        assert_eq!(transcript_files(&c, &msg("hola", true)), one * 2);
+        // Rounded up once, not once per file: the length of the path decides if they differ by one.
+        let two = transcript_files(&c, &msg("hola", true));
+        assert!((one * 2 - 1..=one * 2).contains(&two), "{two}");
         // Cut out by newer, longer messages: it isn't in the prompt any more.
         c.messages.push(msg(&"y".repeat(TRANSCRIPT_MAX), false));
         assert_eq!(transcript_files(&c, &msg("hola", false)), 0);
